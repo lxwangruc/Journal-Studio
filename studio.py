@@ -3,6 +3,11 @@ import http.server as http, subprocess, json, secrets, os, re, webbrowser
 from urllib.parse import parse_qs,urlsplit
 import sys,time,shutil
 from pathlib import Path
+# Windows embedded Python uses an isolated ._pth without the script directory.
+if sys.platform == 'win32' and sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from printing.cups import discover
+from printing.validation import command
 windows=sys.platform=='win32'
 config=(Path(os.environ['APPDATA']) if windows else Path(os.environ.get('XDG_CONFIG_HOME') or Path.home()/'.config'))/'JournalStudio'/'preferences.json'
 last=time.monotonic()
@@ -55,15 +60,8 @@ def scan():
         cmd="[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-Printer | ForEach-Object { $_.Name }"
         names=run(os.path.join(os.environ['SystemRoot'],'System32','WindowsPowerShell','v1.0','powershell.exe'),'-NoProfile','-NonInteractive','-Command',cmd)
         return {n:[] for n in names.splitlines() if n}
-    found={}
-    for line in run('lpstat','-v').splitlines():
-        m=re.match(r'device for ([\w.\-]+):',line)
-        if not m: continue
-        name=m[1]
-        try: options=run('lpoptions','-p',name,'-l')
-        except ValueError: options=''
-        found[name]=next((s.split(':',1)[1].replace('*','').split() for s in options.splitlines() if re.match(r'PageSize[/ :]',s) and ':' in s),[])
     queues.clear()
+    found=discover(run)
     queues.update(found)
     return found
 class App(http.BaseHTTPRequestHandler):
@@ -102,56 +100,67 @@ class App(http.BaseHTTPRequestHandler):
             if self.path=='/manage': return self.reply(200,json.dumps(manage()))
             if self.path=='/queues': return self.reply(200,json.dumps(scan()))
             u=urlsplit(self.path)
-            args=parse_qs(u.query)
-            name=args['queue'][0]
-            media=args['media'][0]
-            sizes=queues[name]
-            custom=re.fullmatch(r'Custom\.([0-9.]+)x([0-9.]+)mm',media)
-            epson=name=='EPSON_ET_2850_Series'
-            extra=[]
-            if epson:
-                if custom and not (54<=float(custom[1])<=215.9 and 86<=float(custom[2])<=1200):
-                    raise ValueError('Outside ET-2850 paper limits')
-                for key,choices in [('cupsPrintQuality',('Normal','High')),('ColorModel',('RGB','Gray')),('MediaType',('Stationery','PhotographicGlossy','PhotographicMatte','PhotographicSemiGloss','PhotographicHighGloss'))]:
-                    val=args[key][0]
-                    if val not in choices: raise ValueError('Unknown setting')
-                    extra.extend(['-o',key+'='+val])
-            if custom and all(1<=float(n)<=2000 for n in custom.groups()) and any(s.startswith('Custom') for s in sizes): pass
-            elif media not in ('A4','A5','A6','Letter','Legal') or media.lower() not in [s.lower() for s in sizes]: raise ValueError('Unsupported paper')
+            query=parse_qs(u.query,keep_blank_values=True,max_num_fields=16)
+            if any(len(values)!=1 for values in query.values()): raise ValueError('Unknown setting')
+            cmd=command(queues,{key:values[0] for key,values in query.items()})
             n=int(self.headers.get('Content-Length','0'))
             if u.path!='/print' or not 0<n<=256000000: raise ValueError('Invalid job or larger than 256 MB')
             data=self.rfile.read(n)
             if not data.startswith(b'%PDF-') or len(data)!=n: raise ValueError('Invalid document')
-            msg=run('lp','-d',name,'-t','Journal Studio','-n','1','-o','media='+media,'-o','print-scaling=none','-o','sides=one-sided',*extra,'-',data=data)
+            msg=run(*cmd,data=data)
             self.reply(200,json.dumps(msg or 'Submitted to CUPS'))
         except (ValueError,OSError,KeyError,subprocess.TimeoutExpired) as e: self.reply(400,str(e))
 
 html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Journal Studio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#273e37;font:14px system-ui;background:#fcfbf7}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 4%;border-bottom:1px solid #deded5}strong{font:26px Georgia}strong i{color:#a45536}main{display:grid;grid-template-columns:325px 1fr;min-height:calc(100vh - 78px)}aside{padding:8px 26px 24px}section{padding:18px 0;border-bottom:1px solid #deded5}h2{font:21px Georgia;margin:0 0 14px}b{font:12px monospace;color:#ab5936;margin-right:10px}select,input,button{font:inherit;color:inherit;border:1px solid #d3d8ce;background:white;border-radius:8px;padding:10px;width:100%;min-width:0}button{cursor:pointer;font-weight:500}button:hover{border-color:#648577}button:disabled{opacity:.45;cursor:default}header button{width:auto;background:#255445;color:white;padding:11px 24px}label{display:block;flex:1;min-width:0;font-size:13px;margin-top:10px}input{margin-top:5px;font-size:15px}input[type=checkbox]{width:auto;accent-color:#255445}small,footer,p{font-size:12px;line-height:1.55;color:#65746b}article{display:flex;flex-direction:column;background:#ebece5 radial-gradient(#cdd2c7 .8px,transparent 1px) 0 0/16px 16px;padding:22px;min-width:0}footer{font:12px monospace;background:#ebece5;padding:6px}#desk{display:grid;place-items:center;flex:1;position:relative;min-height:450px}#sheet{position:absolute;background:white;box-shadow:0 6px 22px #28372820;overflow:hidden}#guide{position:absolute;outline:1px dashed #c1cbbf}#guide:after{content:'';position:absolute;left:0;bottom:0;width:14px;height:14px;border:solid #bf714d;border-width:0 0 2px 2px}#empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:85%;background:none;border:none;font:21px Georgia}#empty span{display:block;font:30px system-ui;color:#ac603f}img{position:absolute;touch-action:none;cursor:move}#note{min-height:36px;color:#914625}#pick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#edf3ec}#mode{margin-top:12px}article.over{outline:3px solid #668679;outline-offset:-5px}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;color:#273e37;font:14px system-ui;background:#fcfbf7}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 4%;border-bottom:1px solid #deded5}strong{font:26px Georgia}strong i{color:#a45536}main{display:grid;grid-template-columns:325px 1fr;min-height:calc(100vh - 78px)}aside{padding:8px 26px 24px}section{padding:18px 0;border-bottom:1px solid #deded5}h2{font:21px Georgia;margin:0 0 14px}b{font:12px monospace;color:#ab5936;margin-right:10px}select,input,button{font:inherit;color:inherit;border:1px solid #d3d8ce;background:white;border-radius:8px;padding:10px;width:100%;min-width:0}button{cursor:pointer;font-weight:500}button:hover{border-color:#648577}button:disabled{opacity:.45;cursor:default}header button{width:auto;background:#255445;color:white;padding:11px 24px}label{display:block;flex:1;min-width:0;font-size:13px;margin-top:10px}input{margin-top:5px;font-size:15px}input[type=checkbox]{width:auto;accent-color:#255445}small,footer,p{font-size:12px;line-height:1.55;color:#65746b}article{display:flex;flex-direction:column;background:#ebece5 radial-gradient(#cdd2c7 .8px,transparent 1px) 0 0/16px 16px;padding:22px;min-width:0}footer{font:12px monospace;background:#ebece5;padding:6px}#desk{display:grid;place-items:center;flex:1;position:relative;min-height:450px}#sheet{position:absolute;background:white;box-shadow:0 6px 22px #28372820;overflow:hidden}#hardware{position:absolute;outline:1px solid #a65a30;pointer-events:none;z-index:3}#guide{pointer-events:none;z-index:3;position:absolute;outline:1px dashed #c1cbbf}#guide:after{content:'';position:absolute;left:0;bottom:0;width:14px;height:14px;border:solid #bf714d;border-width:0 0 2px 2px}#empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:85%;background:none;border:none;font:21px Georgia}#empty span{display:block;font:30px system-ui;color:#ac603f}img{position:absolute;touch-action:none;cursor:move}#note{min-height:36px;color:#914625}#pick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#edf3ec}#mode{margin-top:12px}article.over{outline:3px solid #668679;outline-offset:-5px}
 @media(max-width:690px){main{display:flex;flex-direction:column-reverse}#desk{min-height:340px}header button{padding:10px}strong{font-size:22px}}
-@media print{header,aside,footer,#guide,#empty{display:none!important}html,body,main,article,#desk,#sheet{display:block!important;margin:0!important;padding:0!important;background:white!important;min-height:0!important;box-shadow:none!important;outline:none!important}#sheet{position:relative;width:var(--w)!important;height:var(--h)!important}}
+@media print{header,aside,footer,#hardware,#guide,#empty{display:none!important}html,body,main,article,#desk,#sheet{display:block!important;margin:0!important;padding:0!important;background:white!important;min-height:0!important;box-shadow:none!important;outline:none!important}#sheet{position:relative;width:var(--w)!important;height:var(--h)!important}}
 @media screen and (min-width:691px){article{position:sticky;top:0;height:100vh;align-self:start}} #info{overflow-wrap:anywhere}@media screen{.chosen{outline:2px solid #388770;z-index:1}.collision{outline:2px solid #cf462c}#tools[hidden]{display:none}}summary{cursor:pointer;margin:10px 0;color:#315d49}details button{margin:5px 0}#feedback{display:block;overflow-wrap:anywhere}#saveDefault{background:#285444;color:white}@media screen{#desk{overflow:hidden;touch-action:none}#zoomBar button{padding:6px 10px;width:auto}#zoomBar{gap:4px;flex-wrap:wrap}#direction{margin-top:8px}button[aria-pressed=true]{background:#285444;color:white}#sheet{user-select:none}#issue{display:block;color:#285444;padding:16px 0}}@media print{#sheet{left:0!important;top:0!important}} header{flex-wrap:wrap;gap:10px}header button,#language{width:auto;white-space:nowrap}html[lang=zh-CN] body,html[lang=zh-CN] h2,html[lang=zh-CN] footer{font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}html[lang=zh-CN] small{line-height:1.65}#zoomBar button{white-space:nowrap}</style><style id=page></style>
-<header><strong>Journal <i>Studio</i> <small>0.9</small></strong><div class=row><select id=language aria-label="Language" disabled><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><button id=printBtn disabled>Print sheet</button></div></header>
+<header><strong>Journal <i>Studio</i> <small>0.10-dev</small></strong><div class=row><select id=language aria-label="Language" disabled><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><button id=printBtn disabled>Print sheet</button></div></header>
 <script src="/assets/pdf-lib.min.js"></script><main><aside>
 <section><h2><b>01</b>Paper</h2>
 <select id=paper aria-label="Paper size"><option value="215.9,279.4">US Letter</option><option value="210,297">A4</option><option value="148,210">A5</option><option value="110,210">A5 Slim</option><option value="70,99">Journal Mini · 70 × 99</option><option value="77,105">Half strip · 77 × 105</option><option value="77,210">Journal strip</option><option value="">Custom</option></select>
 <div class=row id=direction><button id=portrait>Portrait</button><button id=landscape>Landscape</button></div><small id=feed></small><div class=row><label>Width · mm<input id=pw type=number value=215.9></label><label>Height · mm<input id=ph type=number value=279.4></label></div>
+<label hidden id=borderMode><input type=checkbox id=borderless> Borderless</label>
+<small id=printArea role=status></small>
 <label>Print guide · mm from each edge<input type=number id=m value=3></label>
+<details id=sides><summary>Separate guides · mm</summary>
+<div class=row><label>Left<input type=number min=0 step=any value=3 id=gLeft></label><label>Right<input type=number min=0 step=any value=3 id=gRight></label></div>
+<div class=row><label>Top<input type=number min=0 step=any value=3 id=gTop></label><label>Bottom<input type=number min=0 step=any value=3 id=gBottom></label></div></details>
 <label><input type=checkbox id=override> Allow placement to 0 mm</label><small>Unchecked limits placement to the guide. Your printer may clip closer to the edge.</small><p><label><input type=checkbox id=cal> Test sheet only · PDF / CUPS</label></p><small id=hint>Test prints thin frames 3 and 8 mm from each edge and a 50 mm vertical line. Pictures stay in your layout.</small></section>
 <section><h2><b>02</b>Picture</h2><input hidden multiple type=file accept="image/*" id=file><button id=pick>＋ Add pictures</button>
-<p id=ppi></p><p id=errors></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
+<p id=ppi></p><p id=errors></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
 <div class=row><label>Width · mm<input type=number id=w value=35></label><label>Height · mm<input type=number id=h value=50></label></div></section>
 <section><h2><b>03</b>Placement</h2><button id=reset>↙　Align lower left</button>
 <div class=row><label>From left · mm<input id=x type=number value=3></label><label>From bottom · mm<input id=y type=number value=3></label></div>
 </section><p id=note role=status></p><small>Match the paper size in the print dialog. Use 100% scale, no margins and no headers or footers.</small><a id=issue href="https://github.com/lxwangruc/Journal-Studio/issues" target="_blank" rel="noopener">Report an issue on GitHub ↗</a></aside>
-<article><footer><span id=size></span><span id=dimensions></span></footer><footer id=zoomBar><span>Scroll to zoom · drag paper to pan</span><div class=row><button id=minus aria-label="Zoom out">−</button><span id=level></span><button id=plus aria-label="Zoom in">+</button><button id=fitPage>Fit</button></div></footer><div id=desk><div id=sheet><div id=pattern hidden style="position:absolute;inset:0;background:white;z-index:5"></div><div id=guide></div><button id=empty><span>＋</span>Drop pictures here<br><small>or click to browse · Ctrl + V to paste</small></button><img hidden draggable=false id=photo alt="Selected picture"></div></div><footer><span>┄ Printable area estimate</span><span>Drag picture to move</span></footer></article></main>
+<article><footer><span id=size></span><span id=dimensions></span></footer><footer id=zoomBar><span>Scroll to zoom · drag paper to pan</span><div class=row><button id=minus aria-label="Zoom out">−</button><span id=level></span><button id=plus aria-label="Zoom in">+</button><button id=fitPage>Fit</button></div></footer><div id=desk><div id=sheet><div id=pattern hidden style="position:absolute;inset:0;background:white;z-index:5"></div><div id=hardware hidden></div><div id=guide></div><button id=empty><span>＋</span>Drop pictures here<br><small>or click to browse · Ctrl + V to paste</small></button><img hidden draggable=false id=photo alt="Selected picture"></div></div><footer><span>┄ Layout guide · ─ Printer limit</span><span>Drag picture to move</span></footer></article></main>
 <script>
 const $=id=>document.getElementById(id),[pw,ph,m,w,h,x,y,paper,mode,override,photo,sheet,desk,file,pick,printBtn]= 'pw ph m w h x y paper mode override photo sheet desk file pick printBtn'.split(' ').map($)
-let W,H,A,B,X,Y,M,R=0,scale,drag
+let W,H,R=0,scale,drag
 const round=v=>+v.toFixed(3),clamp=(v,l,u)=>Math.min(u,Math.max(l,v)),num=(e,d)=>Number.isFinite(e.valueAsNumber)?e.valueAsNumber:d
 let locale='en'
 const zh={
+ "Fit selected picture":"适配所选图片",
+ "Separate guides · mm":"分别设置参考线 · 毫米",
+ "Left":"左","Right":"右","Top":"上","Bottom":"下",
+ "Borderless":"无边距","Printer settings":"打印设置",
+ "Optimization":"打印内容优化","Rendering intent":"渲染意图",
+ "Photo":"照片","Automatic":"自动","Automatic grayscale":"自动灰度",
+ "Relative":"相对色度","Relative with black point compensation":"相对色度（黑点补偿）",
+ "Outside the guide or sheet. Move the marked pictures or use Fit selected picture.":"图片超出参考线或纸张。请移动标记的图片或点击“适配所选图片”。",
+ "Guide insets leave no space. Reduce the guides.":"参考线之间没有空间。请减小参考线边距。",
+ "Printer margins unknown. Check the paper and feed limits.":"打印机边距未知，请核对纸张和进纸限制。",
+ "Outside printer limits":"超出打印机进纸范围",
+ "Actual-size printing unavailable":"无法按实际尺寸打印",
+ "Choose supported paper for direct printing.":"请选择打印机支持的纸张以直接打印。",
+ "Borderless printing may enlarge or crop the image. Check the scale first.":"无边距打印可能放大或裁切图片，请先校准尺寸。",
+ "Artwork extends beyond the printable area.":"内容超出可打印区域。",
+ "Printable area":"可打印区域","Postcard":"明信片","Card":"卡片","L size":"L 尺寸",
+ "┄ Layout guide · ─ Printer limit":"┄ 排版参考线 · ─ 打印边界",
+ "Includes printer, paper, guides and available settings. Reuse a name to update it.":"保存打印机、纸张、参考线及可用设置。输入已有名称即可更新配置。",
+
  "Language": "语言",
  "Print dialog": "打印…",
  "Printer & paper": "打印机与纸张",
@@ -391,6 +400,30 @@ function direction(land){
 }
 $('portrait').onclick=()=>direction(false)
 $('landscape').onclick=()=>direction(true)
+const edges=['left','right','top','bottom']
+const guides=[$('gLeft'),$('gRight'),$('gTop'),$('gBottom')]
+const zero={left:0,right:0,top:0,bottom:0}
+function rotateInsets({left,right,top,bottom},landscape){
+ return landscape?{left:top,right:bottom,top:right,bottom:left}:{left,right,top,bottom}
+}
+function guideInsets(){
+ return Object.fromEntries(edges.map((key,i)=>[key,Math.max(0,num(guides[i],0))]))
+}
+function setGuides(values){
+ guides.forEach((el,i)=>el.value=values?.[edges[i]]??m.value)
+ m.value=guides.every(e=>e.value===guides[0].value)?guides[0].value:''
+}
+function bounds(hardware=null){
+ const g=override.checked?zero:guideInsets()
+ const edge=k=>Math.max(g[k],hardware?.[k]||0)
+ return {l:edge('left'),r:W-edge('right'),b:edge('bottom'),t:H-edge('top')}
+}
+function outside(i,{l,r,b,t}){
+ return i.x<l-1e-6||i.y<b-1e-6||i.x+i.a>r+1e-6||i.y+i.b>t+1e-6
+}
+function inset({left,right,top,bottom}){
+ return [top/H,right/W,bottom/H,left/W].map(v=>v*100+'%').join(' ')
+}
 function draw(){
 scale=zoom*Math.min((desk.clientWidth-24)/W,(desk.clientHeight-28)/H)
 sheet.style.width=W*scale+'px';sheet.style.height=H*scale+'px'
@@ -398,16 +431,17 @@ viewport()
 sheet.style.setProperty('--w',W+'mm');sheet.style.setProperty('--h',H+'mm')
 const current=feed()
 $('page').textContent='@page{size:'+(current.name==='Custom'?W+'mm '+H+'mm':current.name+(W>H?' landscape':' portrait'))+';margin:0}'
-$('guide').style.inset=[m.value/H*100+'%',m.value/W*100+'%'].join(' ')
-render()
+$('guide').style.inset=inset(guideInsets())
+render();refresh()
 }
 let base=null,doc=null;let items=[],selected=null,blocked=false
 const overlaps=(a,b,g=0)=>a.x+a.a+g>b.x+.000001&&b.x+b.a+g>a.x+.000001&&a.y+a.b+g>b.y+.000001&&b.y+b.b+g>a.y+.000001
 function place(i,others){
- let xs=[M,...others.map(j=>j.x+j.a+1)].sort((a,b)=>a-b)
- let ys=[M,...others.map(j=>j.y+j.b+1)].sort((a,b)=>a-b)
+ let {l,r,b,t}=bounds()
+ let xs=[l,...others.map(j=>j.x+j.a+1)].sort((a,b)=>a-b)
+ let ys=[b,...others.map(j=>j.y+j.b+1)].sort((a,b)=>a-b)
  for(let v of ys)for(let u of xs){
- if(u+i.a>W-M+.000001||v+i.b>H-M+.000001)continue
+ if(u+i.a>r+.000001||v+i.b>t+.000001)continue
  if(!others.some(j=>overlaps({...i,x:u,y:v},j,1))){i.x=u;i.y=v;return true}
  }
  return false
@@ -416,15 +450,21 @@ function select(i){
  if(i?.label&&i!==selected)editor(i);selected=i;R=i?.r||0
  for(let field of [w,h,x,y])field.removeAttribute("max")
  if(i){w.value=round(i.a);h.value=round(i.b);x.value=round(i.x);y.value=round(i.y);mode.selectedIndex=i.k}
- draw();refresh()
+ draw()
 }
-function fit(i){
- let f=Math.min(1,(W-2*M)/i.a,(H-2*M)/i.b)
- i.a*=f;i.b*=f;i.x=clamp(i.x,M,W-M-i.a);i.y=clamp(i.y,M,H-M-i.b)
+function constrain(i,box=bounds()){
+ const {l,r,b,t}=box
+ i.x=Math.max(l,Math.min(i.x,r-i.a));i.y=Math.max(b,Math.min(i.y,t-i.b))
+}
+$('fitPicture').onclick=()=>{
+ const box=bounds(hardwareInsets()),i=selected
+ const factor=Math.min(1,(box.r-box.l)/i.a,(box.t-box.b)/i.b)
+ if(factor<=0)return showMessage($('note'),'Guide insets leave no space. Reduce the guides.')
+ i.a*=factor;i.b*=factor;constrain(i,box);select(i)
 }
 function arrange(){
  let done=[]
- for(let i of items){if(!place(i,done)){i.x=M;i.y=M}done.push(i)}
+ for(let i of items){if(!place(i,done)){i.x=bounds().l;i.y=bounds().b}done.push(i)}
  select(selected)
 }
 function pattern(){
@@ -435,6 +475,9 @@ function render(){
  pattern()
  let bad=new Set()
  for(let i of items)for(let j of items)if(i!==j&&overlaps(i,j)){bad.add(i);bad.add(j)}
+ const box=bounds(),invalid=box.r<=box.l||box.t<=box.b
+ const beyond=items.filter(i=>outside(i,box))
+ beyond.forEach(i=>bad.add(i))
  blocked=bad.size>0
  for(let i of items){
  const odd=i.turn%2
@@ -444,16 +487,14 @@ function render(){
  $('list').replaceChildren(...items.map((i,n)=>new Option((bad.has(i)?'⚠ ':'')+(n+1)+' · '+i.name,n,false,i===selected)))
  $('list').hidden=!R;$('tools').hidden=!R;$('empty').hidden=!!R||!!base
  showMessage($('ppi'),selected?selected.turn*90+'° · '+selected.img.naturalWidth+' × '+selected.img.naturalHeight+' px · '+Math.round(25.4*Math.min(selected.img.naturalWidth/(selected.turn%2?selected.b:selected.a),selected.img.naturalHeight/(selected.turn%2?selected.a:selected.b)))+' ppi at print size':'')
- showMessage($('warning'),blocked?'Pictures overlap. Resize or move the marked pictures, then try Arrange all. Printing is paused.':'')
+ showMessage($('warning'),invalid?'Guide insets leave no space. Reduce the guides.':beyond.length?'Outside the guide or sheet. Move the marked pictures or use Fit selected picture.':blocked?'Pictures overlap. Resize or move the marked pictures, then try Arrange all. Printing is paused.':'')
  printBtn.disabled=$('cal').checked||!R||blocked
  w.disabled=mode.selectedIndex===1;h.disabled=mode.selectedIndex===0
  showMessage($('dimensions'),items.length?items.length+' on sheet · '+round(selected.a)+' × '+round(selected.b)+' mm':'Blank sheet')
- const f=feed()
  $('portrait').disabled=$('landscape').disabled=!!base
  $('portrait').setAttribute('aria-pressed',W<=H)
  $('landscape').setAttribute('aria-pressed',W>H)
- showMessage($('feed'),(base?'PDF orientation locked · ':'')+f.name+' · feed '+f.w+' × '+f.h+' mm')
- showMessage($('size'),f.name+' · '+W+' × '+H+' mm')
+
 }
 $('list').onchange=()=>select(items[+$('list').value])
 $('remove').onclick=()=>{selected.img.remove();URL.revokeObjectURL(selected.img.src);items.splice(items.indexOf(selected),1);select(items.at(-1))}
@@ -465,43 +506,58 @@ $('rotate').onclick=()=>{
  ;[i.a,i.b]=[i.b,i.a]
  i.r=1/i.r
  if(i.k!==2)i.k=1-i.k
- const before=i.a
- fit(i)
+ constrain(i)
  let rest=items.filter(j=>j!==i)
  if(rest.some(j=>overlaps(i,j)))place(i,rest)
  select(i)
- showMessage($('note'),before>i.a+.000001?'Reduced proportionally to fit the rotated picture.':'')
+ showMessage($('note'),'')
 }
 $('same').onclick=()=>{
  for(let i of items){i.k=2===selected.k?0:selected.k
- if(i.k===0){i.a=selected.a;i.b=i.a/i.r}else{i.b=selected.b;i.a=i.b*i.r}fit(i)}
+ if(i.k===0){i.a=selected.a;i.b=i.a/i.r}else{i.b=selected.b;i.a=i.b*i.r}}
  arrange()
 }
-function update(anchor=false){
+function update(anchor=false,restore=false){
+const wasLandscape=W>H
 W=clamp(num(pw,215.9),1,2000);H=clamp(num(ph,279.4),1,2000);pw.value=W;ph.value=H
-m.value=clamp(num(m,3),0,(Math.min(W,H)-.2)/2);M=override.checked?0:+m.value
-let aw=W-2*M,ah=H-2*M,k=mode.selectedIndex
-if(!R&&k===1)h.value=num(h,50)
-A=Math.max(.01,num(w,35));B=Math.max(.01,num(h,50))
+if(anchor){
+ if(!restore&&wasLandscape!==(W>H)){
+  const g=guideInsets()
+  setGuides(W>H?rotateInsets(g,true):{left:g.bottom,right:g.top,top:g.left,bottom:g.right})
+ }
+ draw();return
+}
+const k=mode.selectedIndex
+let A=Math.max(.01,num(w,35)),B=Math.max(.01,num(h,50))
 if(R&&k!==2){if(k===0)B=A/R;else A=B*R}
-let f=Math.min(1,aw/A,ah/B)
-if(k===2||!R){A=Math.min(aw,A);B=Math.min(ah,B)}else{A*=f;B*=f}
-w.disabled=k===1;h.disabled=k===0
-for(let [e,v,max] of [[w,A,aw],[h,B,ah],[x,X=anchor?M:clamp(num(x,M),M,W-M-A),W-M-A],[y,Y=anchor?M:clamp(num(y,M),M,H-M-B),H-M-B]]){e.value=round(v);e.max=round(max)}
-showMessage($('note'),(f<.99999&&R?'Picture reduced to fit. ':'')+(override.checked||+m.value===0?'Your printer may clip artwork near the edges.':'Check the margin against your printer settings.'))
+w.value=round(A);h.value=round(B)
 if(selected){
- Object.assign(selected,{a:A,b:B,x:X,y:Y,k})
- if(anchor){items.forEach(fit);arrange()}
+ Object.assign(selected,{a:A,b:B,x:num(x,selected.x),y:num(y,selected.y),k})
+ constrain(selected);select(selected)
+}else draw()
 }
-draw()
+for(let e of [pw,ph,m,w,h,x,y]){
+ e.step='any'
+ e.onchange=()=>{
+  if(e===pw||e===ph)paper.value=''
+  if(e===m){m.value=Math.max(0,num(m,3));setGuides()}
+  if(selected&&(e===x||e===y)){
+   selected[e.id]=num(e,selected[e.id]);constrain(selected);select(selected)
+  }else update([pw,ph,m].includes(e))
+ }
 }
-for(let e of [pw,ph,m,w,h,x,y]){e.step='any';e.onchange=()=>{if(e===pw||e===ph)paper.value='';update([pw,ph,m].includes(e))}}
+for(let el of guides)el.onchange=()=>{setGuides(guideInsets());update(true)}
 paper.onchange=()=>{if(paper.value)[pw.value,ph.value]=paper.value.split(',');else pw.focus();update(true)}
 override.onchange=()=>{
- M=override.checked?0:+m.value
- items.forEach(fit);select(selected)
+ update(true)
  showMessage($('note'),override.checked?'Edge placement enabled. Check printer limits.':'Print guide enforced.')
-};$('reset').onclick=()=>{x.value=y.value=M;update()};mode.onchange=()=>update()
+}
+$('reset').onclick=()=>{
+ const {l,b}=bounds()
+ x.value=l;y.value=b
+ if(selected){selected.x=l;selected.y=b;select(selected)}
+}
+mode.onchange=()=>update()
 pick.onclick=$('empty').onclick=()=>file.click()
 let chain=Promise.resolve()
 function add(files){
@@ -513,11 +569,11 @@ function add(files){
  let img=new Image();img.src=URL.createObjectURL(f);img.draggable=false
  try{await img.decode()}catch{URL.revokeObjectURL(img.src);failed.push(f.name);continue}
  let r=img.naturalWidth/img.naturalHeight
- let i={turn:0,img,r,k,name:f.name,a:k===1?b*r:a,b:k===0?a/r:b,x:M,y:M}
+ let i={turn:0,img,r,k,name:f.name,a:k===1?b*r:a,b:k===0?a/r:b,x:bounds().l,y:bounds().b}
  if(f.label){i.label=f.label;i.a=f.mm;i.b=i.a/r;i.k=0}
- fit(i);place(i,items);items.push(i);sheet.append(img)
+ place(i,items);items.push(i);sheet.append(img)
  img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);select(i);drag=[e.clientX,e.clientY,i.x,i.y]}
- img.onpointermove=e=>{if(!drag||selected!==i)return;i.x=clamp(drag[2]+(e.clientX-drag[0])/scale,M,W-M-i.a);i.y=clamp(drag[3]-(e.clientY-drag[1])/scale,M,H-M-i.b);select(i)}
+ img.onpointermove=e=>{if(!drag||selected!==i)return;i.x=drag[2]+(e.clientX-drag[0])/scale;i.y=drag[3]-(e.clientY-drag[1])/scale;constrain(i);select(i)}
  img.onlostpointercapture=()=>drag=null
  select(i)
  }
@@ -530,45 +586,120 @@ const area=document.querySelector('article')
 document.ondragover=e=>{e.preventDefault();area.classList.add('over')}
 document.ondragleave=e=>{if(!e.relatedTarget)area.classList.remove('over')}
 document.ondrop=e=>{e.preventDefault();area.classList.remove('over');add(e.dataTransfer.files)}
-printBtn.onclick=()=>{if(!win||!q.value||confirm(cn()?'请在打印对话框中选择“'+q.value+'”，纸张尺寸为 '+W+' × '+H+' 毫米，缩放设为 100%。':'Choose '+q.value+' in the print dialog. Use '+W+' × '+H+' mm and 100% scale.'))window.print()}
-update(true);new ResizeObserver(draw).observe(desk)
+printBtn.onclick=()=>{if(printWarning()&&!confirm(printWarning()))return;if(!win||!q.value||confirm(cn()?'请在打印对话框中选择“'+q.value+'”，纸张尺寸为 '+W+' × '+H+' 毫米，缩放设为 100%。':'Choose '+q.value+' in the print dialog. Use '+W+' × '+H+' mm and 100% scale.'))window.print()}
+new ResizeObserver(draw).observe(desk)
 </script><script>
 const bar=document.createElement('section')
-bar.innerHTML='<h2><b>04</b>Print at actual size</h2><button id="pdf">Save exact-size PDF</button><p></p><select id="queue" aria-label="Printer"></select><details hidden id="settings"><summary style="margin-top:14px;cursor:pointer">ET-2850 settings</summary><label>Paper stock<select id="MediaType"><option value="Stationery">Plain paper</option><option value="PhotographicGlossy">Glossy photo</option><option value="PhotographicMatte">Matte photo</option><option value="PhotographicSemiGloss">Semi-gloss photo</option><option value="PhotographicHighGloss">High gloss photo</option></select></label><label>Quality<select id="cupsPrintQuality"><option value="High">High</option><option value="Normal">Normal</option></select></label><label>Colour<select id="ColorModel"><option value="RGB">Colour</option><option value="Gray">Grayscale</option></select></label></details><p id="info"></p><button id="send" style="background:#285444;color:white">Print via CUPS</button><p id="result" role="status"></p>'
+bar.innerHTML='<h2><b>04</b>Print at actual size</h2><button id="pdf">Save exact-size PDF</button><p></p><select id="queue" aria-label="Printer"></select><details hidden id="settings"><summary>Printer settings</summary><div id="driverOptions"></div></details><p id="info"></p><button id="send" style="background:#285444;color:white">Print via CUPS</button><p id="result" role="status"></p>'
 $('note').after(bar)
 printBtn.textContent='Print dialog'
 const q=$('queue'),send=$('send'),info=$('info'),result=$('result')
 const win=WINDOWS_FLAG
 let printers={},busy=false
-const epson='EPSON_ET_2850_Series'
+const optionLabels={MediaType:'Paper stock',ColorModel:'Colour',cupsPrintQuality:'Quality',
+ 'print-content-optimize':'Optimization',cupsRenderingIntent:'Rendering intent'}
+const valueLabels={Stationery:'Plain paper',PhotographicGlossy:'Glossy photo',PhotographicMatte:'Matte photo',
+ PhotographicSemiGloss:'Semi-gloss photo',PhotographicHighGloss:'High gloss photo',RGB:'Colour',Gray:'Grayscale',
+ AutoGray:'Automatic grayscale',photo:'Photo',auto:'Automatic',relative:'Relative','relative-bpc':'Relative with black point compensation'}
+const mediaLabels={'54x86mm':'Card','89x119mm':'L size',Postcard:'Postcard'}
+function capability(){return !win&&Object.hasOwn(printers,q.value)?printers[q.value]:null}
+function optionValues(){
+ return Object.fromEntries([...$('driverOptions').querySelectorAll('select')].map(el=>[el.id,el.value]))
+}
+function configurePrinter(options={},native=null){
+ const cap=capability(),settings=cap?.settings||{}
+ $('driverOptions').replaceChildren()
+ $('settings').hidden=!Object.keys(settings).length
+ for(const [key,spec] of Object.entries(settings)){
+  const label=document.createElement('label'),field=document.createElement('select')
+  label.textContent=tr(optionLabels[key]);field.id=key
+  for(const v of spec.values)field.add(new Option(tr(valueLabels[v]||v),v))
+  field.value=spec.values.includes(options[key])?options[key]:spec.default
+  label.append(field);$('driverOptions').append(label)
+ }
+ const previous=paper.value
+ paper.querySelectorAll('[data-native]').forEach(o=>o.remove())
+ const fixed=cap?.fixedMedia
+ for(const o of paper.options)o.hidden=o.disabled=!!fixed
+ $('savePaper').disabled=$('deletePaper').disabled=!!fixed
+ const seen=new Set(),firstPreset=paper.options[0]
+ for(const v of cap?.media||[]){
+  const size=v.width+','+v.height
+  if(seen.has(size)||(!fixed&&[...paper.options].some(o=>o.value===size)))continue
+  seen.add(size)
+  const id=v.id.replace(/\.Borderless$/i,'')
+  const o=new Option(tr(mediaLabels[id]||id)+' · '+v.width+' × '+v.height,size)
+  o.dataset.native=id
+  paper.add(o,firstPreset)
+ }
+ pw.readOnly=ph.readOnly=!!fixed
+ const size=feed().w+','+feed().h
+ paper.value=fixed||!previous?size:previous
+ if(!fixed&&paper.selectedIndex<0)paper.value=''
+ $('borderless').checked=!!cap?.media.find(v=>v.id===native)?.borderless
+ refresh()
+}
+function matching(){
+ const f=feed()
+ return (capability()?.media||[]).filter(v=>Math.abs(v.width-f.w)<.01&&Math.abs(v.height-f.h)<.01)
+}
+function currentMedia(){
+ return matching().find(v=>v.borderless===$('borderless').checked)
+}
+function media(){
+ const f=feed()
+ return currentMedia()?.id||(capability()?.fixedMedia?'':'Custom.'+f.w+'x'+f.h+'mm')
+}
+function hardwareInsets(){
+ const g=currentMedia()?.margins
+ return g?rotateInsets(g,W>H):null
+}
+function printWarning(){
+ const g=hardwareInsets()
+ const warnings=[]
+ if(currentMedia()?.borderless)warnings.push(tr('Borderless printing may enlarge or crop the image. Check the scale first.'))
+ if(g&&!$('cal').checked&&items.some(i=>outside(i,{l:g.left,r:W-g.right,b:g.bottom,t:H-g.top})))
+  warnings.push(tr('Artwork extends beyond the printable area.'))
+ return warnings.join(' ')
+}
+$('borderless').onchange=refresh
 function refresh(){
- let ep=q.value===epson
- $('settings').hidden=!ep
- let f=feed(),outside=ep&&(f.w<54||f.w>215.9||f.h<86||f.h>1200)
-
- let p=Object.hasOwn(printers,q.value)?printers[q.value]:null,ok=p?.some(s=>s.toLowerCase()===media().toLowerCase()||(media().startsWith('Custom.')&&s.startsWith('Custom')))
- let test=$('cal').checked
- let invalid=test?(W<20||H<70):((!R&&!base)||blocked)
- $('pdf').disabled=invalid;send.disabled=invalid||busy||outside||!ok
+ const cap=capability(),f=feed(),choices=matching()
+ const both=choices.some(v=>v.borderless)&&choices.some(v=>!v.borderless)
+ $('borderMode').hidden=!both
+ if(!both)$('borderless').checked=!!choices[0]?.borderless
+ const g=hardwareInsets()
+ const id=currentMedia()?.id
+ if(!id){
+  showMessage($('feed'),(base?'PDF orientation locked · ':'')+f.name+' · feed '+f.w+' × '+f.h+' mm')
+  showMessage($('size'),f.name+' · '+W+' × '+H+' mm')
+ }else{
+  $('feed').textContent=(base?(cn()?'PDF 方向已锁定 · ':'PDF orientation locked · '):'')+id+' · '+f.w+' × '+f.h+' mm'
+  $('size').textContent=id+' · '+W+' × '+H+' mm'
+ }
+ $('hardware').hidden=!g
+ if(g)$('hardware').style.inset=inset(g)
+ $('printArea').textContent=g?tr('Printable area')+' · '+round(W-g.left-g.right)+' × '+round(H-g.top-g.bottom)+' mm · '+
+  edges.map(k=>tr(k[0].toUpperCase()+k.slice(1))+' '+g[k]).join(' · ')+' mm':''
+ const range=cap?.custom
+ const outside=range&&!currentMedia()&&(f.w<range[0]||f.w>range[1]||f.h<range[2]||f.h>range[3])
+ const ok=cap?.actualSize&&(currentMedia()||range&&!outside)
+ const test=$('cal').checked
+ const invalid=test?(W<20||H<70):((!R&&!base)||blocked)
+ $('pdf').disabled=invalid;send.disabled=invalid||busy||!ok
  printBtn.disabled=test||(!R&&!base)||blocked
  showMessage($('pdf'),test?'Save test PDF':'Save exact-size PDF')
  showMessage(send,test?'Print test via CUPS':'Print via CUPS')
  $('cal').onchange=()=>{pattern();refresh()}
  send.hidden=win||!q.value
- if(win||!q.value){showMessage(info,'Confirm the printer and paper in the system dialog. Use 100% scale or save the PDF.');return}
- if(outside){showMessage(info,'ET-2850 requires width 54–215.9 mm and height 86–1200 mm. Try swapping dimensions.');return}
- if(ep&&ok){showMessage(info,(media().startsWith('Custom')?'Custom size within range. Load one sheet. Margins estimated.':'Standard size · 3 mm printable margins.')+' One-sided · actual size requested.');return}
- if(p)showMessage(info,ok?media().startsWith('Custom')?'Custom paper advertised. Check feed limits and load the exact size.':'Paper listed by queue · one copy · no scaling requested':'Size unverified. Use PDF or browser print. Listed sizes: '+p.join(', '))
+ if(!cap){showMessage(info,'Confirm the printer and paper in the system dialog. Use 100% scale or save the PDF.');return}
+ messages.delete(info)
+ info.textContent=!cap.actualSize?tr('Actual-size printing unavailable'):outside?tr('Outside printer limits')+' · '+range[0]+'–'+range[1]+' × '+range[2]+'–'+range[3]+' mm':
+  !ok?tr('Choose supported paper for direct printing.'):
+  [media(),tr('One-sided · actual size requested.'),g?'':tr('Printer margins unknown. Check the paper and feed limits.'),printWarning()].filter(Boolean).join(' ')
 }
-function media(){
- const f=feed()
- if(f.name!=='Custom'&&printers[q.value]?.some(v=>v.toLowerCase()===f.name.toLowerCase()))return f.name
- return 'Custom.'+f.w+'x'+f.h+'mm'
-}
-const oldUpdate=update
-update=(...a)=>{oldUpdate(...a);refresh()}
-q.onchange=refresh
-refresh()
+q.onchange=()=>configurePrinter()
+update(true)
 async function api(path,body){
  let r=await fetch(path,{method:'POST',headers:{'X-Studio':'TOKEN_HERE'},body})
  if(!r.ok)throw Error(await r.text())
@@ -584,7 +715,7 @@ control.innerHTML=`<h2>Printer &amp; paper</h2><select aria-label="Default profi
 <small>Add a device in system settings, then refresh. PDF works without a printer.</small>
 <label>Profile name<input id="profileName" maxlength="60" placeholder="e.g. Home · book covers"></label>
 <button id="saveDefault">Save current setup as default</button>
-<small>Includes printer, paper dimensions, margin and available Epson settings. Reuse a name to update it.</small>
+<small>Includes printer, paper, guides and available settings. Reuse a name to update it.</small>
 <button id="forget">Remove selected profile</button></details>
 <small id="feedback" role="status"></small>`
 document.querySelector('aside').prepend(control)
@@ -592,12 +723,12 @@ $('device').append(q)
 m.parentNode.insertAdjacentHTML('afterend','<details><summary>My paper sizes</summary><label>Paper name<input id="paperName" maxlength="60" placeholder="e.g. Cream offcut"></label><button id="savePaper">Save dimensions &amp; margin</button><button id="deletePaper">Remove selected preset</button></details>')
 const profiles=$('profiles'),feedback=$('feedback'),stock=['MediaType','ColorModel','cupsPrintQuality']
 function message(t){showMessage(feedback,t)}
-function snapshot(){return {width:W,height:H,margin:+m.value}}
+function snapshot(){return {width:W,height:H,margin:num(m,3),guides:guideInsets()}}
 function applySize(p){
- pw.value=p.width;ph.value=p.height;m.value=p.margin;override.checked=false
+ pw.value=p.width;ph.value=p.height;m.value=p.margin??3;setGuides(p.guides);override.checked=false
  paper.value=Math.min(p.width,p.height)+','+Math.max(p.width,p.height)
  if(paper.selectedIndex<0)paper.value=''
- update(true)
+ update(true,true)
 }
 function menus(){
  profiles.replaceChildren(new Option(tr('Current setup'),''))
@@ -605,7 +736,7 @@ function menus(){
  profiles.value=String(prefs.profiles.findIndex(p=>p.name===prefs.defaultName))
  if(profiles.selectedIndex<0)profiles.selectedIndex=0
  paper.querySelectorAll('[data-saved]').forEach(o=>o.remove())
- prefs.papers.forEach((p,i)=>{let o=new Option(p.name+' · '+p.width+' × '+p.height,'saved'+i);o.dataset.saved=i;paper.add(o,paper.length-1)})
+ prefs.papers.forEach((p,i)=>{let o=new Option(p.name+' · '+p.width+' × '+p.height,'saved'+i);o.dataset.saved=i;o.hidden=o.disabled=!!capability()?.fixedMedia;paper.add(o,paper.length-1)})
 }
 const basePaper=paper.onchange
 paper.onchange=()=>{
@@ -633,7 +764,8 @@ $('deletePaper').onclick=()=>{
  if(confirm(tr('Remove '+prefs.papers[i].name+'?'))){prefs.papers.splice(i,1);paper.value='';save('Paper removed. Profiles keep their dimensions.')}
 }
 $('saveDefault').onclick=()=>{
- let p={...snapshot(),name:$('profileName').value.trim(),printer:q.value,options:stock.map(id=>$(id).value)}
+ if(capability()?.fixedMedia&&!currentMedia())return message('Choose supported paper for direct printing.')
+ let p={...snapshot(),name:$('profileName').value.trim(),printer:q.value,schemaVersion:2,media:media(),options:optionValues()}
  if(upsert(prefs.profiles,p)){prefs.defaultName=p.name;save('Default saved · '+p.name)}
 }
 $('forget').onclick=()=>{
@@ -644,13 +776,13 @@ profiles.onchange=()=>{
  let p=prefs.profiles[profiles.value];if(!p)return
  $('profileName').value=p.name
  q.value=Object.hasOwn(printers,p.printer)?p.printer:''
- stock.forEach((id,n)=>$(id).value=p.options[n])
  applySize(p)
+ configurePrinter(p.options,p.media)
  message(p.printer&&!q.value?'Printer unavailable. Refresh or select another.':(p.printer||'PDF')+' · '+W+' × '+H+' mm')
 }
 $('addPrinter').onclick=()=>api('/manage').catch(e=>message(e.message))
-async function scanDevices(){
- let prev=q.value
+async function scanDevices(initial=false){
+ let prev=q.value,options=optionValues(),native=media()
  q.replaceChildren(new Option(tr('PDF / system dialog'),''))
  try{
  printers=await api('/queues')
@@ -659,21 +791,35 @@ async function scanDevices(){
  else if(!prev&&q.length>1)q.selectedIndex=1
  message((q.length-1)+' printer(s) found.')
  }catch(e){printers={};message(e.message)}
- refresh()
+ const cap=capability()
+ const initialPaper=cap?.media.find(v=>v.id===cap.default)
+ const useDefault=initial&&cap?.fixedMedia&&initialPaper&&!prefs.defaultName&&!items.length&&!base&&W===215.9&&H===279.4
+ configurePrinter(q.value===prev?options:{},useDefault?initialPaper.id:q.value===prev?native:null)
+ if(useDefault){
+  paper.value=initialPaper.width+','+initialPaper.height
+  paper.onchange()
+  $('borderless').checked=initialPaper.borderless
+  refresh()
+ }
 }
-$('rescan').onclick=scanDevices
+$('rescan').onclick=()=>scanDevices()
 async function initialize(){
  let saved=await api('/prefs')
  if(saved.profiles)prefs=saved
+ for(let p of prefs.profiles)if(Array.isArray(p.options)){
+  p.options=Object.fromEntries(stock.map((key,i)=>[key,p.options[i]]))
+  p.schemaVersion=2
+ }
  switchLanguage(saved.language)
  $('language').disabled=false
  $('language').onchange=async()=>{
   switchLanguage($('language').value)
+  configurePrinter(optionValues(),media())
   prefs.language=locale
   try{await api('/save',JSON.stringify(prefs))}catch(e){message('Could not save. '+e.message)}
  }
  menus()
- await scanDevices()
+ await scanDevices(true)
  if(prefs.defaultName)profiles.onchange()
 }
 
@@ -700,9 +846,8 @@ async function showPage(n){
  let known=stockSize(width,height,.35);if(known){[width,height]=width>height?[known[1],known[0]]:[known[0],known[1]]}
  zoom=1;dx=dy=0
  let snap=v=>Math.abs(v-Math.round(v*10)/10)<.025?Math.round(v*10)/10:round(v)
- pw.value=snap(width);ph.value=snap(height);paper.value=known?known.slice(0,2).join(','):'';if(paper.selectedIndex<0)paper.value=''
- let prev=items.map(i=>({...i}));update(true)
- items.forEach((i,j)=>{Object.assign(i,prev[j]);fit(i)});select(selected)
+ pw.value=snap(width);ph.value=snap(height);paper.value=Math.min(+pw.value,+ph.value)+','+Math.max(+pw.value,+ph.value);if(paper.selectedIndex<0)paper.value=''
+ update(true);select(selected)
  $('empty').hidden=true;choice.hidden=doc.numPages===1;$('clearPDF').hidden=false
  showMessage(note,doc.label+' · Only the selected page prints. Keep overlays when switching pages.')
 }
@@ -777,7 +922,7 @@ async function writeText(edit){
  if(old&&selected?.label===f.label){
  let i=selected;i.x=old.x;i.y=old.y;i.turn=old.turn
  if(i.turn%2){[i.a,i.b]=[i.b,i.a];i.r=1/i.r}
- old.img.remove();URL.revokeObjectURL(old.img.src);items.splice(items.indexOf(old),1);fit(i);select(i)
+ old.img.remove();URL.revokeObjectURL(old.img.src);items.splice(items.indexOf(old),1);select(i)
  }
 }
 $('addText').onclick=()=>writeText(false);$('editText').onclick=()=>writeText(true)
@@ -859,9 +1004,11 @@ async function printPDF(){
  return new Blob([await out.save()],{type:'application/pdf'})
 }
 send.onclick=async()=>{
- if(!confirm(cn()?'使用“'+q.value+'”打印一份吗？\n请放入 '+tr(feed().name)+' 纸张（'+feed().w+' × '+feed().h+' 毫米）。'+($('cal').checked?'仅打印校准页。':'共 '+items.length+' 项。'):'Print one copy on '+q.value+'?\nLoad '+feed().name+' · '+feed().w+' × '+feed().h+' mm paper. '+($('cal').checked?'Test frames only':'Pictures on sheet: '+items.length)))return
+ if(printWarning()&&!confirm(printWarning()))return
+ const label=currentMedia()?.id||tr(feed().name)
+ if(!confirm(cn()?'使用“'+q.value+'”打印一份吗？\n请放入 '+label+' 纸张（'+feed().w+' × '+feed().h+' 毫米）。'+($('cal').checked?'仅打印校准页。':'共 '+items.length+' 项。'):'Print one copy on '+q.value+'?\nLoad '+label+' · '+feed().w+' × '+feed().h+' mm paper. '+($('cal').checked?'Test frames only':'Pictures on sheet: '+items.length)))return
  busy=true;refresh();showMessage(result,'Submitting…')
- try{showMessage(result,await api('/print?'+new URLSearchParams({queue:q.value,media:media(),...Object.fromEntries(['MediaType','ColorModel','cupsPrintQuality'].map(id=>[id,$(id).value]))}),await printPDF()))}
+ try{showMessage(result,await api('/print?'+new URLSearchParams({queue:q.value,media:media(),...optionValues()}),await printPDF()))}
  catch(e){showMessage(result,e.message+' Check the queue before retrying.')}
  finally{busy=false;refresh()}
 }

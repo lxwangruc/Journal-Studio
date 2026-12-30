@@ -5,7 +5,8 @@ import subprocess
 import sys
 import tempfile
 
-import fitz
+import pymupdf as fitz
+import json
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
@@ -19,8 +20,15 @@ def check(work):
         path.chmod(0o755)
 
     stub('chromium', 'exit 0')
-    stub('lpstat', 'echo "device for EPSON_ET_2850_Series: mock"')
-    stub('lpoptions', 'echo "PageSize/Media: *Letter A4 Custom.WIDTHxHEIGHT"')
+    stub('lpstat', 'echo "device for EPSON_ET_2850_Series: mock"; echo "device for Canon_SELPHY_CP1300: mock"')
+    for name in ('epson', 'canon'):
+        (work/name).write_bytes((ROOT/'tests'/'fixtures'/(name+'.txt')).read_bytes())
+    stub('lpoptions', 'test "$3" = -l || exit 0; case "$2" in Canon*) cat canon;; *) cat epson;; esac')
+    prefs = work/'JournalStudio'/'preferences.json'
+    prefs.parent.mkdir()
+    legacy = dict(name='Legacy', printer='EPSON_ET_2850_Series', width=77, height=105,
+                  margin=3, options=['PhotographicGlossy', 'Gray', 'Normal'])
+    prefs.write_text(json.dumps(dict(defaultName='Legacy', profiles=[legacy], papers=[])))
     stub('lp', 'echo "$@" > options; cat > job.pdf; echo submitted')
     env = dict(os.environ, PATH=str(work)+':'+os.environ['PATH'],
                XDG_CONFIG_HOME=str(work), BROWSER='true')
@@ -44,13 +52,18 @@ def check(work):
             t.set_default_timeout(15000)
             t.goto(url)
             t.wait_for_function('q.value==="EPSON_ET_2850_Series"')
+            t.wait_for_function('W===77 && H===105 && $("MediaType").value==="PhotographicGlossy"')
             t.select_option('#paper', '77,105')
-            t.set_input_files('#file', [image, image])
+            with t.expect_file_chooser() as picker:
+                t.click('#pick')
+            picker.value.set_files([image, image])
             t.wait_for_function('items.length===2 && !blocked')
             t.on('dialog', lambda dialog: dialog.accept())
             t.click('#send')
             t.wait_for_function('result.textContent==="submitted"')
             assert 'media=Custom.77x105mm' in (work/'options').read_text()
+            assert 'ColorModel=Gray' in (work/'options').read_text()
+            assert 'cupsPrintQuality=Normal' in (work/'options').read_text()
             with fitz.open(work/'job.pdf') as doc:
                 assert len(doc[0].get_image_info()) == 2
                 assert abs(doc[0].rect.width*25.4/72-77) < .01
@@ -77,9 +90,78 @@ def check(work):
                 assert doc[0].rect.width < doc[0].rect.height
             t.reload()
             t.wait_for_function('document.documentElement.lang==="zh-CN"')
+            t.wait_for_function('W===77 && H===105')
+            t.click('#edit summary')
+            t.select_option('#queue', 'Canon_SELPHY_CP1300')
+            assert t.evaluate('pw.readOnly && ph.readOnly && send.disabled && W===77')
+            assert t.evaluate('[...paper.options].filter(o=>!o.disabled).length===3')
+            t.select_option('#paper', '100,148')
+            assert t.evaluate('media()==="Postcard" && hardwareInsets().bottom===3.7')
+            with t.expect_file_chooser() as picker:
+                t.click('#empty')
+            picker.value.set_files(image)
+            t.wait_for_function('items.length===1')
+            assert t.evaluate('selected.a===35 && printWarning().length>0')
+            t.click('#fitPicture')
+            assert t.evaluate('selected.a===35 && selected.y===3.7 && !printWarning()')
+            t.click('#sides summary')
+            for edge, number in zip(['Left','Right','Top','Bottom'], [1,2,3,4]):
+                t.fill('#g'+edge, str(number))
+                t.press('#g'+edge, 'Tab')
+            t.click('#landscape')
+            assert t.evaluate('hardwareInsets().left===3.7 && hardwareInsets().top===2.5')
+            assert t.evaluate('Object.values(guideInsets())') == [3,4,2,1]
+            assert t.evaluate('selected.a===35 && selected.y===3.7')
+            t.click('#portrait')
+            assert t.evaluate('Object.values(guideInsets())') == [1,2,3,4]
+            t.click('#fitPicture')
+            t.fill('#w','75')
+            t.press('#w','Tab')
+            t.select_option('#paper','54,86')
+            assert t.evaluate('blocked && selected.a===75 && selected.b===112.5 && send.disabled')
+            t.click('#fitPicture')
+            assert t.evaluate('!blocked && Math.abs(selected.a-48.8)<1e-6 && Math.abs(selected.b-73.2)<1e-6 && selected.y===6.4')
+            t.select_option('#paper','89,119')
+            t.check('#borderless')
+            t.click('#settings summary')
+            t.select_option('#ColorModel','AutoGray')
+            t.select_option('#cupsRenderingIntent','relative-bpc')
+            assert t.evaluate('hardwareInsets().left===0 && printWarning().includes("无边距")')
+            with t.expect_response('**/save'):
+                t.select_option('#language','en')
+            assert t.evaluate('media()==="89x119mm.Borderless" && printWarning().includes("crop")')
+            geometry = '[selected.x, selected.y, selected.a, selected.b]'
+            before = t.evaluate(geometry)
+            t.click('#landscape')
+            assert t.evaluate(geometry) == before
+            assert t.evaluate("blocked && send.disabled && selected.x<3")
+            t.click('#fitPicture')
+            assert t.evaluate('selected.x===3 && !blocked')
+            with t.expect_response('**/print?**') as response:
+                t.click('#send')
+            assert response.value.ok
+            options=(work/'options').read_text()
+            for value in ['media=89x119mm.Borderless','ColorModel=AutoGray','cupsRenderingIntent=relative-bpc',
+                          'print-content-optimize=photo','print-scaling=none']:
+                assert value in options, options
+            with fitz.open(work/'job.pdf') as doc:
+                assert abs(doc[0].rect.width*25.4/72-89)<.01
+                assert abs(doc[0].rect.height*25.4/72-119)<.01
+            t.fill('#profileName','Test card')
+            with t.expect_response('**/save'):
+                t.click('#saveDefault')
+            t.reload()
+            t.wait_for_function('W===119 && H===89 && media()==="89x119mm.Borderless"')
+            assert t.evaluate('Object.values(guideInsets())') == [3,4,2,1]
+            assert t.evaluate('$("ColorModel").value==="AutoGray"')
+            t.click('#edit summary')
+            t.select_option('#queue','')
+            assert t.evaluate('!pw.readOnly && !ph.readOnly && W===119 && H===89')
+            t.select_option('#queue','EPSON_ET_2850_Series')
+            assert t.evaluate('media()==="Custom.89x119mm"')
             assert not errors, errors
             browser.close()
-            print('PASS layout, simulated CUPS, PDF template, export and language persistence')
+            print('PASS layout, simulated CUPS, PDF template, export, language persistence, legacy profiles, SELPHY, guide rotation and explicit fit')
     finally:
         server.terminate()
         server.wait(timeout=10)

@@ -1,6 +1,6 @@
 Unicode True
-Name "Journal Studio 0.9"
-OutFile "dist/Journal-Studio-0.9-Windows-x64.exe"
+Name "Journal Studio 0.10-dev"
+OutFile "dist/Journal-Studio-0.10-dev-Windows-x64.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Journal Studio"
 Page instfiles
@@ -9,6 +9,8 @@ UninstPage instfiles
 Section
  SetOutPath "$INSTDIR"
  File "studio.py"
+ SetOutPath "$INSTDIR\printing"
+ File "printing\*.py"
  SetOutPath "$INSTDIR\assets"
  File /r "assets\*.*"
  SetOutPath "$INSTDIR\runtime"
@@ -24,6 +26,7 @@ Section "Uninstall"
  Delete "$SMPROGRAMS\Journal Studio.lnk"
  Delete "$DESKTOP\Journal Studio.lnk"
  Delete "$INSTDIR\studio.py"
+ RMDir /r "$INSTDIR\printing"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir /r "$INSTDIR\runtime"
  RMDir /r "$INSTDIR\assets"
