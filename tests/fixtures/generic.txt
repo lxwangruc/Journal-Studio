@@ -1,0 +1,2 @@
+PageSize/Media Size: *A4 Letter Custom.WIDTHxHEIGHT
+ColorModel/Color: *Gray RGB

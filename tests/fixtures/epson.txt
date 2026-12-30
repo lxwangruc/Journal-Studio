@@ -1,0 +1,5 @@
+PageSize/Media Size: A4 A4.Borderless A6 *Letter Custom.WIDTHxHEIGHT
+MediaType/Media Type: *Stationery PhotographicGlossy PhotographicMatte PhotographicSemiGloss PhotographicHighGloss
+ColorModel/Print Color Mode: *RGB Gray AutoGray ProcessGray
+cupsPrintQuality/Print Quality: *Normal High
+print-scaling/Print Scaling: *auto auto-fit fill fit none

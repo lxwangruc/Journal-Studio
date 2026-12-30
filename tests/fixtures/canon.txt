@@ -1,0 +1,6 @@
+PageSize/Media Size: 54x86mm 54x86mm.Borderless 89x119mm 89x119mm.Borderless *Postcard Postcard.Borderless Custom.WIDTHxHEIGHT
+ColorModel/Print Color Mode: *RGB Gray AutoGray
+cupsPrintQuality/Print Quality: *Normal
+print-content-optimize/Print Optimization: *photo auto
+cupsRenderingIntent/Print Rendering Intent: *relative relative-bpc
+print-scaling/Print Scaling: *auto auto-fit fill fit none
