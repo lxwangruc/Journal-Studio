@@ -4,7 +4,7 @@
 
 Version 0.9 is the first publication candidate. The initial source and installer snapshot is commit `215a1fa`. The handoff commit adds developer documentation, a portable Linux test and VS Code tasks. The app and installers are unchanged. Earlier prototypes were separate downloads and have no Git commit history here.
 
-The intended public project is [lxwangruc/Journal-Studio](https://github.com/lxwangruc/Journal-Studio). Publication was pending when this handoff was written. Check GitHub before creating anything. The project owner has not selected an application license. The bundled dependencies retain their own licenses.
+The public repository is [lxwangruc/Journal-Studio](https://github.com/lxwangruc/Journal-Studio). The published v0.9 baseline is `26fa98e` on `main`. The [first Windows run](https://github.com/lxwangruc/Journal-Studio/actions/runs/52827419345) was manually dispatched and queued at takeover. Check its result before claiming native validation. The project owner has not selected an application license. The bundled dependencies retain their own licenses.
 
 ## Run in VS Code
 
@@ -55,6 +55,12 @@ The Epson ET-2850 queue used in development reported a 54–215.9 mm feed width 
 Windows uses the system print dialog. The embedded Windows files were extracted and compared with the build. Simulated interface tests passed. Native Windows installation, printer drivers and physical output are unverified. Review WINDOWS-TEST.md and the Actions run after publishing. The workflow checks the pinned binary and uses a stub for the print dialog. It does not build the current source. macOS browser launch is experimental and untested. Both READMEs include instructions.
 
 Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when makensis is available and ../win contains the official Windows x64 Python embeddable distribution. See README.md. Review the package outputs in dist/ before replacing tracked installers. For a new version, update UI version, package metadata, README links, workflow paths and SHA-256 assertion in tests/windows_smoke.py. Keep the workflow read-only unless a release task explicitly requires more.
+
+## Proposed roadmap
+
+Discuss v0.10 printer capabilities before implementation. Keep discovered capabilities separate from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical output is unverified. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
+
+Later milestones are cut-apart layouts (v0.11), free composition (v0.12), editable projects (v0.13) and cross-platform release preparation (v1.0). These are plans only.
 
 ## Open decisions
 

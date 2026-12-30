@@ -2,7 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Try it on macOS](#macos) · [Report a problem](https://github.com/lxwangruc/Journal-Studio/issues)
 
-Journal Studio is a small, local print-layout app for paper journals. Print a single book cover on a leftover strip of paper, arrange photos at exact sizes, or use a PDF reading journal as a background and add an image and title.
+**Design in millimetres. Print at actual size.**
+
+Journal Studio is a free, local-first layout and printing app for journal keepers, scrapbookers, planner enthusiasts and paper crafters. Use the paper you have, down to a leftover strip. For example, two 35 mm wide pictures fit side by side on a 77 mm wide offcut with a 1 mm gap and 3 mm on each side.
 
 Choose **English** or **简体中文** in the top bar. The app remembers your language, paper presets and printer profiles on this computer. Images and PDFs stay local. No account is required.
 
@@ -38,6 +40,8 @@ If you try it on a Mac, please [share your results](https://github.com/lxwangruc
 2. Drop in pictures, choose a fixed width or height and drag each one into place. **Arrange all** starts at the lower left with a 1 mm gap. Scroll to zoom, drag blank paper to pan and click **Fit** to see the full page.
 3. Use **Add or edit text** for titles or captions. Imported fonts last for this session. For Chinese text, choose a font that includes Chinese characters.
 4. Export the page or print. **Test sheet only** produces two frames and a 50 mm line so you can check the scale with a ruler.
+
+**Check dimensions before printing.** Use a locked width or height to keep the original proportions. Start with full-resolution images. Changing the paper, guide or template page in v0.9 can shrink or move pictures to fit. Recheck their sizes and positions after these changes. For a new printer or paper, measure the calibration line before using your best paper.
 
 **Save before closing.** The layout lives in memory. Only the selected PDF page is exported. Switching pages keeps the overlays and may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
 

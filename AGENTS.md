@@ -2,6 +2,10 @@
 
 Read HANDOFF.md for the current release, test evidence and known limitations. The owner works in VS Code on Linux Mint. Keep the existing print workflow usable as you make changes.
 
+## Product principles
+
+Design in millimetres. Print at actual size. Keep the workflow approachable for people making journals, scrapbooks, planners and paper crafts, including those using offcuts. Preserve image resolution and proportions by default. Make resizing, cropping and scaling explicit. Distinguish editable guides from hardware limits. Flag existing automatic fitting when reviewing changes to layout behavior.
+
 ## Design constraints
 
 - Keep the editor local and offline. Do not add uploads, telemetry or remote fonts to the print workflow. Use synthetic test data in commits and CI.
