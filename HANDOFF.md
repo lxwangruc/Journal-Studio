@@ -8,7 +8,8 @@ The source and local package recipes target 0.10-dev. The public downloads and W
 - `printing/cups.py` reads queue capabilities and optional model metadata. `profiles.py` contains model policies. `capabilities.py` resolves driver choices and `validation.py` checks the print request against the server snapshot. Keep raw CUPS identifiers separate from translated labels.
 - Hardware insets use feed coordinates. The UI transforms these to document coordinates. Saved guides are in document coordinates. Layout or guide conflicts block output until resolved. Hardware conflicts prompt before printing. Fit selected picture respects known hardware limits and active guides.
 - Version 2 profiles use named options. Back up v0.9 preferences before testing a downgrade. Use temporary test directories. Model margins come from supplied measurements and are not live IPP queries. Unknown margins remain unknown.
-- Both development installers were built locally and extracted to compare the source and assets. The Windows UI smoke scenario passed under Linux Chromium with a mock queue and stubbed print dialog. Native Windows installation and physical SELPHY calibration are outstanding.
+- Both development installers were built locally and extracted to compare the source and assets. The Windows UI smoke scenario passed under Linux Chromium with a mock queue and stubbed print dialog. Native Windows installation remains outstanding.
+- Physical test on Linux Mint with the SELPHY CP1300, `Postcard.Borderless` (100 × 148 mm) and `print-scaling=none`. The owner measured the printed photos and confirmed the intended dimensions. No numeric tolerance or edge-cropping measurement was recorded. The original `implicitclass` queue stopped when cups-browsed failed to supply a destination. Direct IPP with a printer-generated Apple Raster driver completed the existing job. This was a local CUPS configuration change. See both READMEs for recovery steps.
 
 ## v0.9 baseline
 
@@ -68,7 +69,7 @@ Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when 
 
 ## Proposed roadmap
 
-The approved v0.10 architecture separates discovered capabilities from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical output is unverified. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
+The approved v0.10 architecture separates discovered capabilities from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical measurements cover only the borderless Postcard test above. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
 
 Later milestones are cut-apart layouts (v0.11), free composition (v0.12), editable projects (v0.13) and cross-platform release preparation (v1.0). These are plans only.
 

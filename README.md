@@ -17,7 +17,17 @@ On a blank sheet, add a picture or PDF to enable printing. For calibration, sele
 1. On Linux, choose a CUPS queue under **Manage printers & defaults**. The SELPHY CP1300 offers Postcard (100 × 148 mm), L (89 × 119 mm) and Card (54 × 86 mm) when listed by the driver. Select **Borderless** for the corresponding native media. The Epson ET-2850 still supports custom offcuts. Select **PDF / system dialog** to design freely without the printer’s paper restrictions.
 2. Check **Printable area** for known printer limits. The solid outline shows the hardware boundary. The dashed layout guide starts at 3 mm and can be adjusted separately on each side. Guides rotate with the sheet. Placement at 0 mm can still be clipped by the printer.
 3. Switching paper, printer or template page keeps picture dimensions and positions. If a picture falls outside the sheet or guide, move it or use **Fit selected picture** to move it inside the available area and shrink it proportionally if necessary. **Fit** above the page changes only the zoom.
-4. Save the setup as a default profile to restore the media, guides and available driver settings. CUPS jobs request actual size. **Physical SELPHY output is unverified.** Borderless printing may enlarge or crop artwork. Measure a calibration print before using a finished layout.
+4. Save the setup as a default profile to restore the media, guides and available driver settings. CUPS jobs request actual size. Measure a calibration print when changing printers or paper. Borderless printing can enlarge or crop artwork.
+
+### SELPHY CP1300 on Linux
+
+In a physical test on Linux Mint, the printed photos measured the intended dimensions on **100 × 148 mm borderless postcard paper** (`Postcard.Borderless`) with `print-scaling=none`. Bordered and other paper sizes still need physical checks.
+
+If CUPS returns a job ID but nothing prints, check the queue before retrying. If the queue is paused and reports “No destination host name supplied by cups-browsed”, the following steps resolved the issue in our test.
+
+1. Hold the pending job to prevent an unexpected print. In the system printer settings, keep the queue name and change the connection from `implicitclass://` to the printer’s direct IPP address, such as `ipp://<printer-address>:631/ipp/print`.
+2. Select a driverless configuration generated from the printer’s capabilities that supports Apple Raster (`image/urf`). The previous queue passed PDFs to a separate service for conversion. Changing only the address would skip that conversion.
+3. Enable the queue and resume the original job once. Refresh the printer list in Journal Studio. If the printer’s local hostname is unreliable, use a verified IP address and reserve it in your router.
 
 ## Get started with v0.9
 
