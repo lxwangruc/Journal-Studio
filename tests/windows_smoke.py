@@ -1,13 +1,13 @@
-"""Windows hosted runner only. Tests the pinned v0.9 installer on a fresh runner."""
+"""Exercise the pinned installer, current Windows source or simulated Windows UI."""
 import hashlib, os, subprocess, time, sys
 from pathlib import Path
-import fitz
+import pymupdf as fitz
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
 results=Path('results').resolve()
 results.mkdir(exist_ok=True)
-def layout(url,local=False):
+def layout(url, simulate=False, source=False):
     Image.new('RGB',(140,210),'#245549').save(results/'picture.png')
     with fitz.open() as template:
         page=template.new_page(width=297*72/25.4,height=210*72/25.4)
@@ -15,7 +15,7 @@ def layout(url,local=False):
         template.save(results/'template.pdf')
     errors=[]
     with sync_playwright() as p:
-        browser=p.chromium.launch(**({'executable_path':'/tmp/chromium','args':['--no-sandbox']} if local else {'channel':'msedge'}))
+        browser=p.chromium.launch(channel=None if simulate else 'msedge')
         t=browser.new_page(viewport={'width':1360,'height':880})
         t.set_default_timeout(15000)
         t.on('pageerror',lambda e:errors.append(str(e)))
@@ -25,6 +25,17 @@ def layout(url,local=False):
             t.wait_for_function('document.querySelector("#feedback").textContent.length>0',timeout=40000)
             print('Printer discovery:',t.inner_text('#feedback'))
             assert 'printer(s) found' in t.inner_text('#feedback')
+            if source:
+                assert t.evaluate('printBtn.disabled && !$("printHint").hidden')
+                with t.expect_file_chooser() as chooser:
+                    t.click('#pick')
+                assert chooser.value.is_multiple()
+                chooser.value.set_files([results/'picture.png', results/'picture.png'])
+                t.wait_for_function('items.length===2 && !blocked')
+                assert t.evaluate('!printBtn.disabled && send.hidden')
+                t.click('#remove')
+                t.click('#remove')
+                print('PASS source blank-sheet controls and multiple pictures')
             t.select_option('#paper','77,105')
             t.click('#edit summary')
             t.fill('#profileName','Windows test')
@@ -46,10 +57,12 @@ def layout(url,local=False):
             t.fill('#words','Journal · 读书笔记')
             t.click('#addText')
             t.wait_for_function('items.length===2 && !blocked')
-            t.select_option('#language','zh-CN')
+            with t.expect_response('**/save'):
+                t.select_option('#language','zh-CN')
             assert t.inner_text('#printBtn')=='打印…' and t.evaluate('items.length===2')
             t.screenshot(path=results/'chinese.png',full_page=True)
-            t.select_option('#language','en')
+            with t.expect_response('**/save'):
+                t.select_option('#language','en')
             assert t.inner_text('#printBtn')=='Print dialog' and t.evaluate('items.length===2')
             t.screenshot(path=results/'layout.png',full_page=True)
             with t.expect_download() as dl:t.click('#pdf')
@@ -107,4 +120,42 @@ def windows():
         subprocess.run([str(root/'Uninstall.exe'),'/S','_?='+str(root)],check=True,timeout=90)
         assert not app.exists() and not shortcut.exists() and not (root/'studio.py').exists()
         print('PASS removal of app files and shortcut')
-if __name__=='__main__':windows()
+
+def source_test(simulate):
+    """Serve the checkout with disposable settings and no desktop browser launch."""
+    import tempfile
+    from http.server import HTTPServer
+    from threading import Thread
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import studio
+    if simulate:
+        print('Simulated Windows UI with Chromium and one synthetic queue')
+        studio.windows = True
+        studio.scan = lambda: {'Test printer': []}
+    elif not studio.windows:
+        raise SystemExit('Native source checks require Windows. Use --simulate on Linux.')
+    with tempfile.TemporaryDirectory() as work, HTTPServer(('127.0.0.1', 0), studio.App) as server:
+        studio.config = Path(work)/'preferences.json'
+        studio.host = '127.0.0.1:' + str(server.server_port)
+        studio.url = 'http://' + studio.host
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            layout(studio.url, simulate=simulate, source=True)
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--source', action='store_true')
+    modes.add_argument('--simulate', action='store_true')
+    args = parser.parse_args()
+    if args.source or args.simulate:
+        source_test(args.simulate)
+    else:
+        windows()

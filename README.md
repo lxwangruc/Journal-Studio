@@ -76,6 +76,6 @@ The default 3 mm guide keeps pictures away from the edges. **Allow placement to 
 
 Run `python3 studio.py` from the project root. The app serves the interface on the loopback address. The local process exits after about five minutes without a browser heartbeat.
 
-On Linux, run `sh package.sh` with `dpkg-deb` installed. For a Windows build, also install NSIS and extract the official Python 3.13.12 Windows x64 embeddable distribution, including its license, into `../win/` before building. Outputs go to `dist/`. The Windows workflow checks the pinned installer in `installers/`, so update the hash and version when replacing that installer.
+On Linux, run `sh package.sh` with `dpkg-deb` installed. For a Windows build, also install NSIS and extract the official Python 3.13.12 Windows x64 embeddable distribution, including its license, into `../win/` before building. Outputs go to `dist/`. Separate [Windows checks](WINDOWS-TEST.md) exercise the current source and the pinned installer in `installers/`. Update the hash and version when replacing the installer.
 
 PDF.js 4.10.38 and pdf-lib 1.17.1 are bundled with their respective [PDF.js](assets/PDFjs-LICENSE) and [pdf-lib](assets/PDFLib-LICENSE) licenses. Avoid attaching personal photos or private journal pages to public issues.

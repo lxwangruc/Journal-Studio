@@ -1,4 +1,12 @@
-# Windows test for the Journal Studio 0.9 installer
+# Windows verification
+
+## Current source
+
+The **Windows source and layout test** runs against the checkout on a Windows 2022 runner. Changes to the editor, printing package, bundled assets, source tests or source workflow trigger it. It runs the unit tests and `python -u tests/windows_smoke.py --source` with Edge and temporary settings. It checks blank-sheet controls, multiple pictures, profile restoration, bilingual layout, PDF export and a stubbed print dialog. Review the `windows-source-results` artifact. This check skips the installer and Start menu.
+
+On Linux, use `.venv/bin/python tests/windows_smoke.py --simulate` with the Chromium setup in HANDOFF.md to exercise the same UI with a synthetic printer. This simulation cannot verify PowerShell, native Edge or installation.
+
+## Pinned 0.9 installer
 
 The workflow tests the exact installer in installers/. It runs on changes to the installer, test or workflow when GitHub Actions is enabled. To run it manually, go to Actions → Windows installer and layout test → Run workflow on the default branch. GitHub-hosted Windows runner minutes may count against your account allowance.
 

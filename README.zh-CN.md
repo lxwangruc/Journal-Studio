@@ -34,7 +34,7 @@ Journal Studio 是一款免费、优先在本机运行的排版和打印工具�
 | 系统 | 使用方法 |
 |---|---|
 | Linux Mint、Debian、Ubuntu | [下载 .deb 安装包](installers/Journal-Studio-0.9-Linux.deb?raw=true)，双击安装，然后在应用菜单中打开 Journal Studio。 |
-| Windows x64 | [下载安装程序](installers/Journal-Studio-0.9-Windows-x64.exe?raw=true)。安装程序尚未签名，仍待 Windows 实机验证。 |
+| Windows x64 | [下载安装程序](installers/Journal-Studio-0.9-Windows-x64.exe?raw=true)。安装程序尚未签名，仍待 Windows 实机验证。[Windows 测试说明](WINDOWS-TEST.md)介绍了当前源码和固定版本安装包的两项独立测试。 |
 | macOS | [通过浏览器试用](#macos)。尚未在 Mac 上测试。 |
 
 ### macOS

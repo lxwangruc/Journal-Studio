@@ -1,10 +1,10 @@
 # Journal Studio · Codex handoff
 
-## v0.10 development branch
+## v0.10 development on main
 
 The source and local package recipes target 0.10-dev. The public downloads and Windows Actions hash remain pinned to 0.9. No release or application license has been selected.
 
-- Run `python3 -m unittest discover -s tests` for fixture tests and `.venv/bin/python tests/linux_smoke.py` for the Chromium integration test. The suite exercises legacy profile loading, Canon media, asymmetric guides, rotation, explicit fitting and mock submissions. Both passed on Linux.
+- Run `python3 -m unittest discover -s tests` for fixture tests and `.venv/bin/python tests/linux_smoke.py` for the Chromium integration test. The suite exercises legacy profile loading, Canon media, asymmetric guides, rotation, explicit fitting and mock submissions. The unit tests, Chromium and Firefox checks passed on Linux. Set `STUDIO_TEST_BROWSER=firefox` for the Firefox run after installing it through Playwright.
 - `printing/cups.py` reads queue capabilities and optional model metadata. `profiles.py` contains model policies. `capabilities.py` resolves driver choices and `validation.py` checks the print request against the server snapshot. Keep raw CUPS identifiers separate from translated labels.
 - Hardware insets use feed coordinates. The UI transforms these to document coordinates. Saved guides are in document coordinates. Layout or guide conflicts block output until resolved. Hardware conflicts prompt before printing. Fit selected picture respects known hardware limits and active guides.
 - Version 2 profiles use named options. Back up v0.9 preferences before testing a downgrade. Use temporary test directories. Model margins come from supplied measurements and are not live IPP queries. Unknown margins remain unknown.
@@ -63,7 +63,7 @@ The Epson ET-2850 queue used in development reported a 54–215.9 mm feed width 
 
 ## Other platforms and releases
 
-Windows uses the system print dialog. The embedded Windows files were extracted and compared with the build. Simulated interface tests passed. Native Windows installation, printer drivers and physical output are unverified. Review WINDOWS-TEST.md and the Actions run after publishing. The workflow checks the pinned binary and uses a stub for the print dialog. It does not build the current source. macOS browser launch is experimental and untested. Both READMEs include instructions.
+Windows uses the system print dialog. The embedded Windows files were extracted and compared with the build. Simulated interface tests passed. Native Windows installation, printer drivers and physical output are unverified. Review WINDOWS-TEST.md and the Actions run after publishing. The installer workflow checks the pinned binary. The separate source workflow exercises the checkout in Edge with temporary preferences. Both stub the print dialog. Run `.venv/bin/python tests/windows_smoke.py --simulate` for the Linux simulation. macOS browser launch is experimental and untested. Both READMEs include instructions.
 
 Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when makensis is available and ../win contains the official Windows x64 Python embeddable distribution. See README.md. Review the package outputs in dist/ before replacing tracked installers. For a new version, update UI version, package metadata, README links, workflow paths and SHA-256 assertion in tests/windows_smoke.py. Keep the workflow read-only unless a release task explicitly requires more.
 
