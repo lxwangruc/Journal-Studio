@@ -120,7 +120,33 @@ html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport co
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;color:#273e37;font:14px system-ui;background:#fcfbf7}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:16px 4%;border-bottom:1px solid #deded5}strong{font:26px Georgia}strong i{color:#a45536}main{display:grid;grid-template-columns:325px 1fr;min-height:calc(100vh - 78px)}aside{padding:8px 26px 24px}section{padding:18px 0;border-bottom:1px solid #deded5}h2{font:21px Georgia;margin:0 0 14px}b{font:12px monospace;color:#ab5936;margin-right:10px}select,input,button{font:inherit;color:inherit;border:1px solid #d3d8ce;background:white;border-radius:8px;padding:10px;width:100%;min-width:0}button{cursor:pointer;font-weight:500}button:hover{border-color:#648577}button:disabled{opacity:.45;cursor:default}header button{width:auto;background:#255445;color:white;padding:11px 24px}label{display:block;flex:1;min-width:0;font-size:13px;margin-top:10px}input{margin-top:5px;font-size:15px}input[type=checkbox]{width:auto;accent-color:#255445}small,footer,p{font-size:12px;line-height:1.55;color:#65746b}article{display:flex;flex-direction:column;background:#ebece5 radial-gradient(#cdd2c7 .8px,transparent 1px) 0 0/16px 16px;padding:22px;min-width:0}footer{font:12px monospace;background:#ebece5;padding:6px}#desk{display:grid;place-items:center;flex:1;position:relative;min-height:450px}#sheet{position:absolute;background:white;box-shadow:0 6px 22px #28372820;overflow:hidden}#hardware{position:absolute;outline:1px solid #a65a30;pointer-events:none;z-index:3}#guide{pointer-events:none;z-index:3;position:absolute;outline:1px dashed #c1cbbf}#guide:after{content:'';position:absolute;left:0;bottom:0;width:14px;height:14px;border:solid #bf714d;border-width:0 0 2px 2px}#empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:85%;background:none;border:none;font:21px Georgia}#empty span{display:block;font:30px system-ui;color:#ac603f}img{position:absolute;touch-action:none;cursor:move}#note{min-height:36px;color:#914625}#pick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#edf3ec}#mode{margin-top:12px}article.over{outline:3px solid #668679;outline-offset:-5px}
 @media(max-width:690px){main{display:flex;flex-direction:column-reverse}#desk{min-height:340px}header button{padding:10px}strong{font-size:22px}}
 @media print{header,aside,footer,#hardware,#guide,#empty{display:none!important}html,body,main,article,#desk,#sheet{display:block!important;margin:0!important;padding:0!important;background:white!important;min-height:0!important;box-shadow:none!important;outline:none!important}#sheet{position:relative;width:var(--w)!important;height:var(--h)!important}}
-@media screen and (min-width:691px){article{position:sticky;top:0;height:100vh;align-self:start}} #info{overflow-wrap:anywhere}@media screen{.chosen{outline:2px solid #388770;z-index:1}.collision{outline:2px solid #cf462c}#tools[hidden]{display:none}}summary{cursor:pointer;margin:10px 0;color:#315d49}details button{margin:5px 0}#feedback{display:block;overflow-wrap:anywhere}#saveDefault{background:#285444;color:white}@media screen{#desk{overflow:hidden;touch-action:none}#zoomBar button{padding:6px 10px;width:auto}#zoomBar{gap:4px;flex-wrap:wrap}#direction{margin-top:8px}button[aria-pressed=true]{background:#285444;color:white}#sheet{user-select:none}#issue{display:block;color:#285444;padding:16px 0}}@media print{#sheet{left:0!important;top:0!important}} header{flex-wrap:wrap;gap:10px}header button,#language{width:auto;white-space:nowrap}html[lang=zh-CN] body,html[lang=zh-CN] h2,html[lang=zh-CN] footer{font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}html[lang=zh-CN] small{line-height:1.65}#zoomBar button{white-space:nowrap}</style><style id=page></style>
+@media screen and (min-width:691px){article{position:sticky;top:0;height:100vh;align-self:start}} #info{overflow-wrap:anywhere}@media screen{.chosen{outline:2px solid #388770;z-index:1}.collision{outline:2px solid #cf462c}#tools[hidden]{display:none}}summary{cursor:pointer;margin:10px 0;color:#315d49}details button{margin:5px 0}#feedback{display:block;overflow-wrap:anywhere}#saveDefault{background:#285444;color:white}@media screen{#desk{overflow:hidden;touch-action:none}#zoomBar button{padding:6px 10px;width:auto}#zoomBar{gap:4px;flex-wrap:wrap}#direction{margin-top:8px}button[aria-pressed=true]{background:#285444;color:white}#sheet{user-select:none}#issue{display:block;color:#285444;padding:16px 0}}@media print{#sheet{left:0!important;top:0!important}} header{flex-wrap:wrap;gap:10px}header button,#language{width:auto;white-space:nowrap}html[lang=zh-CN] body,html[lang=zh-CN] h2,html[lang=zh-CN] footer{font-family:system-ui,"Noto Sans CJK SC","Microsoft YaHei",sans-serif}html[lang=zh-CN] small{line-height:1.65}#zoomBar button{white-space:nowrap}
+#cropDialog{width:min(690px,96vw);max-height:94vh;padding:22px;border:none;border-radius:16px;color:inherit;background:#fcfbf7;box-shadow:0 18px 60px #162d2955}
+#cropDialog::backdrop{background:#102720a8}
+#cropDialog h2{margin:0}
+#cropDialog p{font-size:14px}
+#cropStage{position:relative;margin:18px auto;touch-action:none;user-select:none;cursor:crosshair;background:#eee}
+#cropPreview{display:block;width:100%;height:100%}
+#cropMask{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#cropFrame{position:absolute;box-shadow:0 0 0 150vmax #08161899,inset 0 0 0 2px white;cursor:move;pointer-events:auto}
+#cropFrame:before{content:'';position:absolute;inset:33.333% 0;border-block:1px solid #ffffff99}
+#cropFrame:after{content:'';position:absolute;inset:0 33.333%;border-inline:1px solid #ffffff99}
+#cropHandles{position:absolute;pointer-events:none}
+#cropHandles i{position:absolute;pointer-events:auto;width:24px;height:24px;transform:translate(-50%,-50%)}
+#cropHandles i:after{content:'';position:absolute;inset:6px;background:#fff;border:2px solid #285444;border-radius:3px}
+#cropDialog button{width:auto}
+#cropApply{background:#285444;color:white}
+#cropActions{position:sticky;bottom:-22px;padding:10px 0;background:#fcfbf7;border-top:1px solid #d3d8ce}
+#cropDialog output{display:block;margin:4px 0;font-weight:600;font-variant-numeric:tabular-nums}
+#cropDialog input{padding:7px}
+#cropDialog .row{gap:8px;flex-wrap:wrap}
+#cropLocks>div{flex:1;min-width:95px}
+#cropLocks label{margin:0}
+#cropLocks input:disabled{background:#eee;color:#52685e}
+#cropDialog #cropRule{font-size:13px;margin:8px 0}
+#cropDialog label{min-width:60px}
+@media print{#cropDialog{display:none!important}}
+</style><style id=page></style>
 <header><strong>Journal <i>Studio</i> <small>0.10-dev</small></strong><div class=row><select id=language aria-label="Language" disabled><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><button id=printBtn disabled>Print sheet</button></div></header>
 <script src="/assets/pdf-lib.min.js"></script><main><aside>
 <section><h2><b>01</b>Paper</h2>
@@ -134,18 +160,58 @@ html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport co
 <div class=row><label>Top<input type=number min=0 step=any value=3 id=gTop></label><label>Bottom<input type=number min=0 step=any value=3 id=gBottom></label></div></details>
 <label><input type=checkbox id=override> Allow placement to 0 mm</label><small>Unchecked limits placement to the guide. Your printer may clip closer to the edge.</small><p><label><input type=checkbox id=cal> Test sheet only · PDF / CUPS</label></p><small id=hint>Test prints thin frames 3 and 8 mm from each edge and a 50 mm vertical line. Pictures stay in your layout.</small></section>
 <section><h2><b>02</b>Picture</h2><input hidden multiple type=file accept="image/*" id=file><button id=pick aria-describedby="pickHint">＋ Add pictures</button><small id="pickHint">Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time.</small>
-<p id=importStatus role=status></p><p id=errors role=alert style="color:#a32b18;overflow-wrap:anywhere"></p><p id=ppi></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
+<p id=importStatus role=status></p><p id=errors role=alert style="color:#a32b18;overflow-wrap:anywhere"></p><p id=ppi></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=crop style="margin-bottom:8px">Crop picture</button><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
 <div class=row><label>Width · mm<input type=number id=w value=35></label><label>Height · mm<input type=number id=h value=50></label></div></section>
 <section><h2><b>03</b>Placement</h2><button id=reset>↙　Align lower left</button>
 <div class=row><label>From left · mm<input id=x type=number value=3></label><label>From bottom · mm<input id=y type=number value=3></label></div>
 </section><p id=note role=status></p><small>Match the paper size in the print dialog. Use 100% scale, no margins and no headers or footers.</small><a id=issue href="https://github.com/lxwangruc/Journal-Studio/issues" target="_blank" rel="noopener">Report an issue on GitHub ↗</a></aside>
 <article><footer><span id=size></span><span id=dimensions></span></footer><footer id=zoomBar><span>Scroll to zoom · drag paper to pan</span><div class=row><button id=minus aria-label="Zoom out">−</button><span id=level></span><button id=plus aria-label="Zoom in">+</button><button id=fitPage>Fit</button></div></footer><div id=desk><div id=sheet><div id=pattern hidden style="position:absolute;inset:0;background:white;z-index:5"></div><div id=hardware hidden></div><div id=guide></div><button id=empty><span>＋</span>Drop pictures here<br><small>or click to browse · Ctrl + V to paste</small></button><img hidden draggable=false id=photo alt="Selected picture"></div></div><footer><span>┄ Layout guide · ─ Printer limit</span><span>Drag picture to move</span></footer></article></main>
+<dialog id="cropDialog" aria-labelledby="cropTitle" aria-describedby="cropHelp">
+ <div class=row><h2 id="cropTitle">Crop picture</h2><button id="cropReset">Restore full picture</button></div>
+ <p id="cropHelp">Drag the handles to trim, or drag inside the frame to move it.</p>
+ <div id="cropStage">
+  <canvas id="cropPreview" aria-label="Crop preview"></canvas>
+  <div id="cropMask"><div id="cropFrame"></div></div>
+  <div id="cropHandles" aria-hidden="true"></div>
+ </div>
+ <div class="row" id="cropLocks">
+  <div><label><input id="lockCropW" type=checkbox> Lock width · mm</label>
+   <input id="cropW" type=number step=any min="0.01" aria-label="Width · mm"></div>
+  <div><label><input id="lockCropH" type=checkbox> Lock height · mm</label>
+   <input id="cropH" type=number step=any min="0.01" aria-label="Height · mm"></div>
+ </div>
+ <p id="cropRule"></p>
+ <details id="cropPixels"><summary>Trim from each edge · pixels</summary>
+ <div class=row>
+  <label>Left<input type=number min=0 step=1 id=cropLeft></label>
+  <label>Right<input type=number min=0 step=1 id=cropRight></label>
+  <label>Top<input type=number min=0 step=1 id=cropTop></label>
+  <label>Bottom<input type=number min=0 step=1 id=cropBottom></label>
+ </div>
+ </details>
+ <div id="cropActions" class=row>
+  <output id="cropSize" aria-live="polite"></output>
+  <div class=row><button id="cropCancel">Cancel</button><button id="cropApply">Apply crop</button></div>
+ </div>
+</dialog>
+
 <script>
 const $=id=>document.getElementById(id),[pw,ph,m,w,h,x,y,paper,mode,override,photo,sheet,desk,file,pick,printBtn]= 'pw ph m w h x y paper mode override photo sheet desk file pick printBtn'.split(' ').map($)
 let W,H,R=0,scale,drag
 const round=v=>+v.toFixed(3),clamp=(v,l,u)=>Math.min(u,Math.max(l,v)),num=(e,d)=>Number.isFinite(e.valueAsNumber)?e.valueAsNumber:d
 let locale='en'
 const zh={
+ "Free crop · Trim at the current scale.":"自由裁剪 · 保持当前比例，裁去边缘。",
+ "Width locked · Height follows the crop.":"宽度已锁定 · 高度随选区比例调整。",
+ "Height locked · Width follows the crop.":"高度已锁定 · 宽度随选区比例调整。",
+ "Both locked · Resize the frame to zoom, or drag to reposition.":"宽高已锁定 · 缩放选框可调整放大倍数，拖动选区可移动画面。",
+ "Enter a valid print size in millimetres.":"请输入有效的打印尺寸（毫米）。",
+ "Lock width · mm":"锁定宽度 · 毫米","Lock height · mm":"锁定高度 · 毫米",
+ "Crop picture":"裁剪图片","Apply crop":"应用裁剪","Cancel":"取消",
+ "Restore full picture":"恢复完整图片","Crop preview":"裁剪预览",
+ "Trim from each edge · pixels":"从各边裁去的像素数",
+ "Drag the handles to trim, or drag inside the frame to move it.":"拖动边框上的控制点进行裁剪，拖动框内区域可移动选区。",
+ "Could not crop this picture. Try a smaller selection.":"无法裁剪这张图片，请尝试缩小选区。",
  "Picture import interrupted. Check the picture list before retrying.":"图片导入中断。请先查看图片列表，再重试。",
  "Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time.": "按住 Ctrl（Mac 上为 ⌘）可多选图片，也可以逐张添加。",
  "Add a picture or PDF to print, or select Test sheet only under Paper.":"请添加图片或 PDF 后打印，或在“纸张”中勾选“仅输出校准页”。",
@@ -498,6 +564,7 @@ function render(){
  i.img.className=bad.has(i)?'collision':i===selected?'chosen':''
  }
  $('list').replaceChildren(...items.map((i,n)=>new Option((bad.has(i)?'⚠ ':'')+(n+1)+' · '+i.name,n,false,i===selected)))
+ $('crop').hidden=!selected||!!selected.label
  $('list').hidden=!R;$('tools').hidden=!R;$('empty').hidden=!!R||!!base
  showMessage($('ppi'),selected?selected.turn*90+'° · '+selected.img.naturalWidth+' × '+selected.img.naturalHeight+' px · '+Math.round(25.4*Math.min(selected.img.naturalWidth/(selected.turn%2?selected.b:selected.a),selected.img.naturalHeight/(selected.turn%2?selected.a:selected.b)))+' ppi at print size':'')
  showMessage($('warning'),invalid?'Guide insets leave no space. Reduce the guides.':beyond.length?'Outside the guide or sheet. Move the marked pictures or use Fit selected picture.':blocked?'Pictures overlap. Resize or move the marked pictures, then try Arrange all. Printing is paused.':'')
@@ -510,7 +577,7 @@ function render(){
 
 }
 $('list').onchange=()=>select(items[+$('list').value])
-$('remove').onclick=()=>{selected.img.remove();URL.revokeObjectURL(selected.img.src);items.splice(items.indexOf(selected),1);select(items.at(-1))}
+$('remove').onclick=()=>{selected.img.remove();URL.revokeObjectURL(selected.img.src);if(selected.original&&selected.original!==selected.img)URL.revokeObjectURL(selected.original.src);items.splice(items.indexOf(selected),1);select(items.at(-1))}
 $('arrange').onclick=arrange
 $('rotate').onclick=()=>{
  const i=selected
@@ -526,7 +593,7 @@ $('rotate').onclick=()=>{
  showMessage($('note'),'')
 }
 $('same').onclick=()=>{
- for(let i of items){i.k=2===selected.k?0:selected.k
+ for(let i of items){i.bothLocked=false;i.k=2===selected.k?0:selected.k
  if(i.k===0){i.a=selected.a;i.b=i.a/i.r}else{i.b=selected.b;i.a=i.b*i.r}}
  arrange()
 }
@@ -545,7 +612,7 @@ let A=Math.max(.01,num(w,35)),B=Math.max(.01,num(h,50))
 if(R&&k!==2){if(k===0)B=A/R;else A=B*R}
 w.value=round(A);h.value=round(B)
 if(selected){
- Object.assign(selected,{a:A,b:B,x:num(x,selected.x),y:num(y,selected.y),k})
+ Object.assign(selected,{a:A,b:B,bothLocked:false,x:num(x,selected.x),y:num(y,selected.y),k})
  constrain(selected);select(selected)
 }else draw()
 }
@@ -583,6 +650,219 @@ function pictureChosen(event){
 }
 file.onchange=pictureChosen
 pick.onclick=$('empty').onclick=()=>$('file').click()
+function attachPicture(i){
+ const img=i.img
+ img.draggable=false
+ img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);select(i);drag=[e.clientX,e.clientY,i.x,i.y]}
+ img.onpointermove=e=>{if(!drag||selected!==i)return;i.x=drag[2]+(e.clientX-drag[0])/scale;i.y=drag[3]-(e.clientY-drag[1])/scale;constrain(i);select(i)}
+ img.onlostpointercapture=()=>drag=null
+}
+// Keep crop edges in source pixels. The dialog shows them in sheet orientation.
+const cropDialog=$('cropDialog'),cropStage=$('cropStage'),cropPreview=$('cropPreview')
+const cropFields=['Top','Right','Bottom','Left'].map(name=>$('crop'+name))
+const rotateEdges=(values,turn)=>values.map((_,n)=>values[(n-turn+4)%4])
+const lockW=$('lockCropW'),lockH=$('lockCropH'),cropW=$('cropW'),cropH=$('cropH')
+let cropEdit=null
+function lockedRatio(){
+ return lockW.checked&&lockH.checked?cropW.valueAsNumber/cropH.valueAsNumber:null
+}
+// Anchor the opposite edge while resizing. Round to the nearest source pixel.
+function matchCropRatio(dir=''){
+ const ratio=lockedRatio()
+ if(!ratio)return
+ const {width,height,trim:[t,r,b,l]}=cropEdit
+ const cx=(width+l-r)/2,cy=(height+t-b)/2
+ const west=dir.includes('w'),east=dir.includes('e'),north=dir.includes('n'),south=dir.includes('s')
+ const maxW=west?width-r:east?width-l:2*Math.min(cx,width-cx)
+ const maxH=north?height-b:south?height-t:2*Math.min(cy,height-cy)
+ const proposed=dir.length===1?(west||east?width-l-r:(height-t-b)*ratio):Math.min(width-l-r,(height-t-b)*ratio)
+ const span=Math.min(proposed,maxW,maxH*ratio)
+ const w=clamp(Math.round(span),1,width),h=clamp(Math.round(span/ratio),1,height)
+ const x=clamp(west?width-r-w:east?l:Math.round(cx-w/2),0,width-w)
+ const y=clamp(north?height-b-h:south?t:Math.round(cy-h/2),0,height-h)
+ cropEdit.trim=[y,width-x-w,height-y-h,x]
+}
+function changeCropLocks(){
+ cropW.disabled=!lockW.checked
+ cropH.disabled=!lockH.checked
+ const valid=[cropW,cropH].every(el=>el.disabled||(el.valueAsNumber>=.01&&Number.isFinite(el.valueAsNumber)))
+ $('cropApply').disabled=!valid
+ $('cropRule').textContent=tr(!valid?'Enter a valid print size in millimetres.':
+  lockW.checked&&lockH.checked?'Both locked · Resize the frame to zoom, or drag to reposition.':
+  lockW.checked?'Width locked · Height follows the crop.':lockH.checked?'Height locked · Width follows the crop.':
+  'Free crop · Trim at the current scale.')
+ for(const field of cropFields)field.disabled=!valid
+ if(valid){matchCropRatio();showCrop()}
+ else $('cropSize').textContent=''
+}
+for(const lock of [lockW,lockH])lock.onchange=changeCropLocks
+for(const field of [cropW,cropH]){
+ // Recompute from the same frame for every keystroke, including intermediate values.
+ field.onfocus=()=>{cropEdit.beforeTyping=cropEdit.trim.slice()}
+ field.oninput=()=>{
+  cropEdit.trim=cropEdit.beforeTyping.slice()
+  changeCropLocks()
+ }
+}
+for(const dir of ['nw','n','ne','e','se','s','sw','w']){
+ const grip=document.createElement('i')
+ grip.dataset.dir=dir
+ grip.style.left=dir.includes('w')?'0':dir.includes('e')?'100%':'50%'
+ grip.style.top=dir.includes('n')?'0':dir.includes('s')?'100%':'50%'
+ grip.style.cursor=dir+'-resize'
+ $('cropHandles').append(grip)
+}
+function sizeCropStage(){
+ const {width,height}=cropEdit
+ const reserved=$('cropPixels').open?455:385
+ const scale=Math.min((cropDialog.clientWidth-52)/width,Math.max(130,innerHeight*.94-reserved)/height)
+ cropStage.style.width=width*scale+'px'
+ cropStage.style.height=height*scale+'px'
+}
+$('cropPixels').ontoggle=()=>{if(cropDialog.open)sizeCropStage()}
+window.addEventListener('resize',()=>{if(cropDialog.open)sizeCropStage()})
+$('crop').onclick=()=>{
+ const item=selected
+ if(!item||item.label)return
+ const source=item.original||item.img
+ const sw=source.naturalWidth,sh=source.naturalHeight
+ const [width,height]=item.turn%2?[sh,sw]:[sw,sh]
+ cropEdit={item,source,width,height,trim:rotateEdges(item.trim||[0,0,0,0],item.turn)}
+ const scale=Math.min(1,1600/Math.max(width,height))
+ cropPreview.width=Math.max(1,Math.round(width*scale))
+ cropPreview.height=Math.max(1,Math.round(height*scale))
+ const ctx=cropPreview.getContext('2d')
+ ctx.scale(cropPreview.width/width,cropPreview.height/height)
+ ctx.translate(width/2,height/2)
+ ctx.rotate(item.turn*Math.PI/2)
+ ctx.drawImage(source,-sw/2,-sh/2,sw,sh)
+ lockW.checked=item.k===0||item.bothLocked===true
+ lockH.checked=item.k===1||item.bothLocked===true
+ cropW.value=round(item.a);cropH.value=round(item.b)
+ cropDialog.showModal()
+ cropDialog.scrollTop=0
+ changeCropLocks()
+ sizeCropStage()
+}
+function showCrop(){
+ const {width,height,trim}=cropEdit
+ const inset=trim.map((v,n)=>100*v/(n%2?width:height)+'%').join(' ')
+ $('cropHandles').style.inset=$('cropFrame').style.inset=inset
+ cropFields.forEach((input,n)=>{
+  input.max=(n%2?width:height)-trim[(n+2)%4]-1
+  input.value=trim[n]
+ })
+ const [t,r,b,l]=trim,pixels=width-l-r,rows=height-t-b
+ const {a,b:h}=cropDimensions(cropEdit)
+ if(!lockW.checked)cropW.value=round(a)
+ if(!lockH.checked)cropH.value=round(h)
+ $('cropSize').textContent=pixels+' × '+rows+' px · '+round(a)+' × '+round(h)+(cn()?' 毫米':' mm')
+}
+cropFields.forEach((input,n)=>{
+ input.onchange=()=>{
+  cropEdit.trim[n]=clamp(Math.round(num(input,cropEdit.trim[n])),0,+input.max)
+  matchCropRatio('nesw'[n])
+  showCrop()
+ }
+})
+function cropPoint(e){
+ const rect=cropStage.getBoundingClientRect()
+ return [Math.round((e.clientX-rect.left)*cropEdit.width/rect.width),
+         Math.round((e.clientY-rect.top)*cropEdit.height/rect.height)]
+}
+cropStage.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||cropEdit.busy)return
+ document.activeElement?.blur()
+ if($('cropApply').disabled)return
+ const [x,y]=cropPoint(e)
+ const dir=e.target.dataset.dir||(e.target===$('cropFrame')?'move':'draw')
+ cropEdit.drag={dir,x,y,initial:cropEdit.trim.slice(),id:e.pointerId}
+ cropStage.setPointerCapture(e.pointerId)
+ e.preventDefault()
+}
+cropStage.onpointermove=e=>{
+ const {drag,width,height}=cropEdit
+ if(!drag||drag.id!==e.pointerId)return
+ const [x,y]=cropPoint(e),[t,r,b,l]=drag.initial,d=drag.dir
+ let dx=x-drag.x,dy=y-drag.y
+ if(d==='move'){
+  dx=clamp(dx,-l,r);dy=clamp(dy,-t,b)
+  cropEdit.trim=[t+dy,r-dx,b-dy,l+dx]
+ }else if(d==='draw'){
+  if(!dx||!dy)return
+  const x0=clamp(Math.min(x,drag.x),0,width-1),y0=clamp(Math.min(y,drag.y),0,height-1)
+  cropEdit.trim=[y0,width-clamp(Math.max(x,drag.x),x0+1,width),height-clamp(Math.max(y,drag.y),y0+1,height),x0]
+ }else{
+  cropEdit.trim=[d.includes('n')?clamp(t+dy,0,height-b-1):t,
+                 d.includes('e')?clamp(r-dx,0,width-l-1):r,
+                 d.includes('s')?clamp(b-dy,0,height-t-1):b,
+                 d.includes('w')?clamp(l+dx,0,width-r-1):l]
+ }
+ if(d!=='move')matchCropRatio(d==='draw'?(dy<0?'n':'s')+(dx<0?'w':'e'):d)
+ showCrop()
+}
+cropStage.onlostpointercapture=()=>{if(cropEdit)cropEdit.drag=null}
+$('cropReset').onclick=()=>{
+ cropEdit.trim=[0,0,0,0]
+ if(lockW.checked&&lockH.checked)lockH.checked=false
+ changeCropLocks()
+}
+$('cropCancel').onclick=()=>cropDialog.close()
+cropDialog.onclose=()=>{if(!cropDialog.open){cropEdit=null;cropPreview.width=1}}
+function cropDimensions({item,width,height,trim}){
+ const [t,r,b,l]=trim,cols=width-l-r,rows=height-t-b
+ const ratio=cols/rows
+ const a=cropW.valueAsNumber,bh=cropH.valueAsNumber
+ if(lockW.checked&&lockH.checked)return {a,b:bh,r:a/bh,k:0,bothLocked:true}
+ if(lockW.checked)return {a,b:a/ratio,r:ratio,k:0,bothLocked:false}
+ if(lockH.checked)return {a:bh*ratio,b:bh,r:ratio,k:1,bothLocked:false}
+ const [ot,or,ob,ol]=rotateEdges(item.trim||[0,0,0,0],item.turn)
+ return {a:item.a*cols/(width-ol-or),b:item.b*rows/(height-ot-ob),r:ratio,k:2,bothLocked:false}
+}
+$('cropApply').onclick=async()=>{
+ const edit=cropEdit,{item,source}=edit
+ const trim=rotateEdges(edit.trim,-item.turn)
+ if(trim.every((v,n)=>v===(item.trim?.[n]||0))){
+  Object.assign(item,cropDimensions(edit))
+  cropDialog.close()
+  select(item)
+  return
+ }
+ const [t,r,b,l]=trim
+ let next=source
+ cropDialog.inert=true
+ edit.busy=true
+ try{
+  if(trim.some(Boolean)){
+   const c=document.createElement('canvas')
+   c.width=source.naturalWidth-l-r;c.height=source.naturalHeight-t-b
+   c.getContext('2d').drawImage(source,l,t,c.width,c.height,0,0,c.width,c.height)
+   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'))
+   if(!blob)throw Error('Crop failed')
+   next=new Image()
+   next.src=URL.createObjectURL(blob)
+   await next.decode()
+  }
+  if(!cropDialog.open||cropEdit!==edit||!items.includes(item)){
+   if(next!==source)URL.revokeObjectURL(next.src)
+   return
+  }
+  const previous=item.img
+  previous.replaceWith(next)
+  if(previous!==source)URL.revokeObjectURL(previous.src)
+  Object.assign(item,cropDimensions(edit),{original:source,img:next,trim})
+  attachPicture(item)
+  cropDialog.close()
+  select(item)
+ }catch{
+  if(next!==source&&next!==item.img)URL.revokeObjectURL(next.src)
+  $('cropSize').textContent=tr('Could not crop this picture. Try a smaller selection.')
+ }finally{
+  edit.busy=false
+  cropDialog.inert=false
+ }
+}
+
 let chain=Promise.resolve()
 function add(files){
  let batch=Array.from(files)
@@ -606,9 +886,7 @@ function add(files){
  let i={turn:0,img,r,k,name:f.name,a:k===1?b*r:a,b:k===0?a/r:b,x:bounds().l,y:bounds().b}
  if(f.label){i.label=f.label;i.a=f.mm;i.b=i.a/r;i.k=0}
  place(i,items);items.push(i);sheet.append(img)
- img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);select(i);drag=[e.clientX,e.clientY,i.x,i.y]}
- img.onpointermove=e=>{if(!drag||selected!==i)return;i.x=drag[2]+(e.clientX-drag[0])/scale;i.y=drag[3]-(e.clientY-drag[1])/scale;constrain(i);select(i)}
- img.onlostpointercapture=()=>drag=null
+ attachPicture(i)
  select(i)
  }
  showMessage(status,batch[0].label?'':'Added '+(batch.length-failed.length)+' of '+batch.length+' pictures.')
@@ -620,11 +898,11 @@ function add(files){
   showMessage($('errors'),'Picture import interrupted. Check the picture list before retrying.')
  })
 }
-document.onpaste=e=>add(e.clipboardData.files)
+document.onpaste=e=>{if(!cropDialog.open)add(e.clipboardData.files)}
 const area=document.querySelector('article')
 document.ondragover=e=>{e.preventDefault();area.classList.add('over')}
 document.ondragleave=e=>{if(!e.relatedTarget)area.classList.remove('over')}
-document.ondrop=e=>{e.preventDefault();area.classList.remove('over');add(e.dataTransfer.files)}
+document.ondrop=e=>{e.preventDefault();area.classList.remove('over');if(!cropDialog.open)add(e.dataTransfer.files)}
 printBtn.onclick=()=>{if(printWarning()&&!confirm(printWarning()))return;if(!win||!q.value||confirm(cn()?'请在打印对话框中选择“'+q.value+'”，纸张尺寸为 '+W+' × '+H+' 毫米，缩放设为 100%。':'Choose '+q.value+' in the print dialog. Use '+W+' × '+H+' mm and 100% scale.'))window.print()}
 </script><script>
 const bar=document.createElement('section')

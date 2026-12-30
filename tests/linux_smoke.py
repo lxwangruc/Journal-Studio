@@ -13,6 +13,103 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_crop(t, work):
+    image=work/'halves.png'
+    split=Image.new('RGB', (200, 100), '#ff0000')
+    split.paste('#0000ff', (100, 0, 200, 100))
+    split.save(image)
+    t.set_input_files('#file', image)
+    t.wait_for_function('items.length===1')
+    t.click('#crop')
+    stage=t.locator('#cropStage').bounding_box()
+    t.mouse.move(stage['x'],stage['y']+stage['height']/2)
+    t.mouse.down()
+    t.mouse.move(stage['x']+stage['width']/2,stage['y']+stage['height']/2,steps=4)
+    t.mouse.up()
+    assert abs(int(t.input_value('#cropLeft'))-100)<=1
+    t.click('#cropCancel')
+    assert t.evaluate('selected.img.naturalWidth===200 && selected.a===35')
+    t.click('#crop')
+    t.click('#cropDialog summary')
+    t.fill('#cropLeft','100')
+    t.press('#cropLeft','Tab')
+    assert '35 × 35' in t.inner_text('#cropSize')
+    t.click('#cropApply')
+    t.wait_for_function('!cropDialog.open && selected.img.naturalWidth===100')
+    assert t.evaluate('selected.a===35 && selected.b===35 && !blocked')
+    with t.expect_download() as dl:
+        t.click('#pdf')
+    with fitz.open(dl.value.path(), filetype='pdf') as doc:
+        picture,=doc[0].get_image_info()
+        assert picture['width']==picture['height']==100
+        assert abs(fitz.Rect(picture['bbox']).width*25.4/72-35)<.01
+        bitmap=doc[0].get_pixmap()
+        px,py=fitz.Rect(picture['bbox']).tl
+        assert bitmap.pixel(int(px)+10,int(py)+10)==(0,0,255)
+    t.click('#rotate')
+    t.click('#crop')
+    assert t.input_value('#cropTop')=='100'
+    t.click('#cropReset')
+    t.click('#cropApply')
+    t.wait_for_function('!cropDialog.open && selected.img.naturalWidth===200')
+    assert t.evaluate('selected.turn===1 && selected.b===35 && selected.a===17.5')
+    t.click('#crop')
+    t.fill('#cropTop','100')
+    t.press('#cropTop','Tab')
+    t.click('#cropApply')
+    t.wait_for_function('!cropDialog.open && selected.img.naturalWidth===100')
+    assert t.evaluate('selected.a===35 && selected.b===35 && selected.turn===1')
+    t.click('#crop')
+    t.uncheck('#lockCropH')
+    t.fill('#cropTop','50')
+    t.press('#cropTop','Tab')
+    assert '35 × 52.5' in t.inner_text('#cropSize')
+    t.click('#cropApply')
+    t.wait_for_function('!cropDialog.open && selected.b===52.5')
+    t.click('#crop')
+    t.check('#lockCropW')
+    t.fill('#cropW','40')
+    t.press('#cropW','Tab')
+    t.check('#lockCropH')
+    t.fill('#cropH','30')
+    t.press('#cropH','Tab')
+    assert '40 × 30' in t.inner_text('#cropSize')
+    assert '100 × 75 px' in t.inner_text('#cropSize')
+    t.fill('#cropLeft','20')
+    t.press('#cropLeft','Tab')
+    assert '80 × 60 px' in t.inner_text('#cropSize')
+    t.click('#cropApply')
+    t.wait_for_function('!cropDialog.open && selected.a===40 && selected.b===30')
+    assert t.evaluate('selected.img.naturalWidth===60 && selected.img.naturalHeight===80')
+    with t.expect_download() as dl:
+        t.click('#pdf')
+    with fitz.open(dl.value.path(), filetype='pdf') as doc:
+        picture,=doc[0].get_image_info()
+        box=fitz.Rect(picture['bbox'])
+        assert abs(box.width*25.4/72-40)<.01 and abs(box.height*25.4/72-30)<.01
+    t.click('#crop')
+    assert t.is_checked('#lockCropW') and t.is_checked('#lockCropH')
+    t.fill('#cropW','0')
+    assert t.is_disabled('#cropApply')
+    t.press('#cropW','Escape')
+    assert t.evaluate('selected.a===40 && selected.b===30')
+    t.set_input_files('#sourcePDF',work/'template.pdf')
+    t.wait_for_function('!!base && W===297 && H===210')
+    with t.expect_response('**/print?**') as response:
+        t.click('#send')
+    assert response.value.ok
+    with fitz.open(work/'job.pdf') as doc:
+        page=doc[0]
+        assert 'Landscape test' in page.get_text()
+        picture,=page.get_image_info()
+        assert picture['width']==60 and picture['height']==80
+        box=fitz.Rect(picture['bbox'])
+        assert abs(box.width*25.4/72-30)<.01 and abs(box.height*25.4/72-40)<.01
+    t.click('#remove')
+    assert t.evaluate('items.length===0')
+    print('PASS crop drag, cancel, exact pixels, size locks, rotation, restore and PDF')
+
+
 def check(work):
     def stub(name, script):
         path = work / name
@@ -80,6 +177,7 @@ def check(work):
             t.fill('#words', 'Journal · 读书笔记')
             t.click('#addText')
             t.wait_for_function('items.length===3 && !blocked')
+            assert t.is_hidden('#crop')
             with t.expect_response('**/save'):
                 t.select_option('#language','zh-CN')
             assert t.inner_text('#printBtn') == '打印…'
@@ -181,6 +279,7 @@ def check(work):
             assert t.evaluate('!pw.readOnly && !ph.readOnly && W===119 && H===89')
             t.select_option('#queue','EPSON_ET_2850_Series')
             assert t.evaluate('media()==="Custom.89x119mm"')
+            check_crop(t,work)
             assert not errors, errors
             browser.close()
             print('PASS layout, simulated CUPS, PDF template, export, language persistence, legacy profiles, SELPHY, guide rotation and explicit fit')

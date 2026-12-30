@@ -19,6 +19,16 @@ On a blank sheet, add a picture or PDF to enable printing. For calibration, sele
 3. Switching paper, printer or template page keeps picture dimensions and positions. If a picture falls outside the sheet or guide, move it or use **Fit selected picture** to move it inside the available area and shrink it proportionally if necessary. **Fit** above the page changes only the zoom.
 4. Save the setup as a default profile to restore the media, guides and available driver settings. CUPS jobs request actual size. Measure a calibration print when changing printers or paper. Borderless printing can enlarge or crop artwork.
 
+### Crop a picture in v0.10
+
+Select a picture and choose **Crop picture**. Drag the handles to trim it and drag inside the frame to reposition the selection. Expand **Trim from each edge** to enter exact pixel counts. The preview shows the selected pixels and the resulting print size in millimetres.
+
+- **Neither dimension locked** keeps the current print scale. Trimming makes the printed picture smaller.
+- **Lock width** or **Lock height** lets you enter one dimension. The other follows the crop proportions.
+- **Lock both** to enter a target size, such as 40 × 30 mm. The frame follows that ratio. Shrink the frame to zoom in or enlarge it to include more of the original.
+
+Choose **Apply crop** to update only that picture. To undo the crop during the session, reopen it, choose **Restore full picture**, check the size and apply. The original file stays unchanged. Cropping is available for pictures only.
+
 ### SELPHY CP1300 on Linux
 
 In a physical test on Linux Mint, the printed photos measured the intended dimensions on **100 × 148 mm borderless postcard paper** (`Postcard.Borderless`) with `print-scaling=none`. Bordered and other paper sizes still need physical checks.
