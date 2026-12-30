@@ -12,6 +12,8 @@ Choose **English** or **简体中文** in the top bar. The app remembers your la
 
 The downloads below contain v0.9. To try the development version, keep `studio.py`, `printing/` and `assets/` together and run `python3 studio.py`. Back up your preferences before switching between versions. The development version reads v0.9 profiles and saves driver settings by name. v0.9 expects them in a different format.
 
+On a blank sheet, add a picture or PDF to enable printing. For calibration, select **Test sheet only** under **Paper** and use **Save test PDF** or **Print test via CUPS**. The system print dialog stays disabled in this mode.
+
 1. On Linux, choose a CUPS queue under **Manage printers & defaults**. The SELPHY CP1300 offers Postcard (100 × 148 mm), L (89 × 119 mm) and Card (54 × 86 mm) when listed by the driver. Select **Borderless** for the corresponding native media. The Epson ET-2850 still supports custom offcuts. Select **PDF / system dialog** to design freely without the printer’s paper restrictions.
 2. Check **Printable area** for known printer limits. The solid outline shows the hardware boundary. The dashed layout guide starts at 3 mm and can be adjusted separately on each side. Guides rotate with the sheet. Placement at 0 mm can still be clipped by the printer.
 3. Switching paper, printer or template page keeps picture dimensions and positions. If a picture falls outside the sheet or guide, move it or use **Fit selected picture** to move it inside the available area and shrink it proportionally if necessary. **Fit** above the page changes only the zoom.
@@ -46,7 +48,7 @@ If you try it on a Mac, please [share your results](https://github.com/lxwangruc
 ## Make your first sheet
 
 1. Choose a paper preset or enter the actual sheet width and height in millimetres. For a template, choose **Open PDF as background** and select a page. The PDF sets the sheet dimensions.
-2. Drop in pictures, choose a fixed width or height and drag each one into place. **Arrange all** starts at the lower left with a 1 mm gap. Scroll to zoom, drag blank paper to pan and click **Fit** to see the full page.
+2. Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time. Drop in pictures, choose a fixed width or height and drag each one into place. **Arrange all** starts at the lower left with a 1 mm gap. Scroll to zoom, drag blank paper to pan and click **Fit** to see the full page.
 3. Use **Add or edit text** for titles or captions. Imported fonts last for this session. For Chinese text, choose a font that includes Chinese characters.
 4. Export the page or print. **Test sheet only** produces two frames and a 50 mm line so you can check the scale with a ruler.
 

@@ -67,12 +67,16 @@ def scan():
 class App(http.BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def reply(self,status,data,mime='text/plain'):
-        self.send_response(status)
-        self.send_header('Content-Type',mime+'; charset=utf-8')
-        self.send_header('Cache-Control','no-store')
-        self.send_header('X-Frame-Options','DENY')
-        self.end_headers()
-        self.wfile.write(data.encode())
+        try:
+            self.send_response(status)
+            self.send_header('Content-Type',mime+'; charset=utf-8')
+            self.send_header('Cache-Control','no-store')
+            self.send_header('X-Frame-Options','DENY')
+            self.end_headers()
+            self.wfile.write(data.encode())
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # The browser closed the request during discovery. A second reply cannot succeed.
+            self.close_connection=True
     def do_GET(self):
         if self.headers.get('Host')==host and self.path.startswith('/assets/'):
             root=Path(__file__).resolve().parent/'assets'
@@ -129,8 +133,8 @@ html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport co
 <div class=row><label>Left<input type=number min=0 step=any value=3 id=gLeft></label><label>Right<input type=number min=0 step=any value=3 id=gRight></label></div>
 <div class=row><label>Top<input type=number min=0 step=any value=3 id=gTop></label><label>Bottom<input type=number min=0 step=any value=3 id=gBottom></label></div></details>
 <label><input type=checkbox id=override> Allow placement to 0 mm</label><small>Unchecked limits placement to the guide. Your printer may clip closer to the edge.</small><p><label><input type=checkbox id=cal> Test sheet only · PDF / CUPS</label></p><small id=hint>Test prints thin frames 3 and 8 mm from each edge and a 50 mm vertical line. Pictures stay in your layout.</small></section>
-<section><h2><b>02</b>Picture</h2><input hidden multiple type=file accept="image/*" id=file><button id=pick>＋ Add pictures</button>
-<p id=ppi></p><p id=errors></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
+<section><h2><b>02</b>Picture</h2><input hidden multiple type=file accept="image/*" id=file><button id=pick aria-describedby="pickHint">＋ Add pictures</button><small id="pickHint">Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time.</small>
+<p id=importStatus role=status></p><p id=errors role=alert style="color:#a32b18;overflow-wrap:anywhere"></p><p id=ppi></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
 <div class=row><label>Width · mm<input type=number id=w value=35></label><label>Height · mm<input type=number id=h value=50></label></div></section>
 <section><h2><b>03</b>Placement</h2><button id=reset>↙　Align lower left</button>
 <div class=row><label>From left · mm<input id=x type=number value=3></label><label>From bottom · mm<input id=y type=number value=3></label></div>
@@ -142,6 +146,12 @@ let W,H,R=0,scale,drag
 const round=v=>+v.toFixed(3),clamp=(v,l,u)=>Math.min(u,Math.max(l,v)),num=(e,d)=>Number.isFinite(e.valueAsNumber)?e.valueAsNumber:d
 let locale='en'
 const zh={
+ "Picture import interrupted. Check the picture list before retrying.":"图片导入中断。请先查看图片列表，再重试。",
+ "Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time.": "按住 Ctrl（Mac 上为 ⌘）可多选图片，也可以逐张添加。",
+ "Add a picture or PDF to print, or select Test sheet only under Paper.":"请添加图片或 PDF 后打印，或在“纸张”中勾选“仅输出校准页”。",
+ "For calibration, use Save test PDF or Print test via CUPS. The print dialog is disabled.":"校准时请使用测试 PDF 或通过 CUPS 打印校准页。打印对话框已停用。",
+ "For calibration, use Save test PDF. The print dialog is disabled.":"校准时请导出测试 PDF。打印对话框已停用。",
+ "Calibration requires a sheet at least 20 mm wide and 70 mm tall.":"校准页的纸张宽度至少为 20 毫米，高度至少为 70 毫米。",
  "Fit selected picture":"适配所选图片",
  "Separate guides · mm":"分别设置参考线 · 毫米",
  "Left":"左","Right":"右","Top":"上","Bottom":"下",
@@ -308,6 +318,9 @@ function tr(s){
  if(!cn()||!s)return s
  if(Object.hasOwn(zh,s))return zh[s]
  const patterns=[
+ [/^Adding picture (\d+) of (\d+)…$/,'正在添加第 $1 张图片，共 $2 张…'],
+ [/^Added (\d+) of (\d+) pictures\.$/,'已添加 $1 张图片，共选择 $2 张。'],
+ [/^Could not read (.*)\. Try a PNG or JPEG copy\.$/,'无法读取 $1。请尝试使用 PNG 或 JPEG 副本。'],
  [/^(\d+) printer\(s\) found\.$/,'找到 $1 台打印机。'],
  [/^Page (\d+) of (\d+)$/,'第 $1 页，共 $2 页'],
  [/^Default saved · (.*)$/,'已保存默认配置 · $1'],
@@ -558,16 +571,37 @@ $('reset').onclick=()=>{
  if(selected){selected.x=l;selected.y=b;select(selected)}
 }
 mode.onchange=()=>update()
-pick.onclick=$('empty').onclick=()=>file.click()
+// Give each chooser a fresh selection, including when adding the same file twice.
+function pictureChosen(event){
+ const input=event.currentTarget
+ const files=Array.from(input.files)
+ const next=input.cloneNode(false)
+ next.value=''
+ next.onchange=pictureChosen
+ input.replaceWith(next)
+ add(files)
+}
+file.onchange=pictureChosen
+pick.onclick=$('empty').onclick=()=>$('file').click()
 let chain=Promise.resolve()
 function add(files){
  let batch=Array.from(files)
  if(!batch.length)return
  chain=chain.then(async()=>{
  let a=selected?.label?35:+w.value,b=+h.value,k=selected?.label?0:mode.selectedIndex,failed=[]
- for(let f of batch){
- let img=new Image();img.src=URL.createObjectURL(f);img.draggable=false
- try{await img.decode()}catch{URL.revokeObjectURL(img.src);failed.push(f.name);continue}
+ const status=$('importStatus'),errors=$('errors')
+ showMessage(errors,'')
+ for(const [n,f] of batch.entries()){
+ if(!f.label)showMessage(status,'Adding picture '+(n+1)+' of '+batch.length+'…')
+ const img=new Image()
+ img.draggable=false
+ try{
+  img.src=URL.createObjectURL(f)
+  await img.decode()
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('Missing image dimensions')
+ }catch{
+  URL.revokeObjectURL(img.src);failed.push(f.name);continue
+ }
  let r=img.naturalWidth/img.naturalHeight
  let i={turn:0,img,r,k,name:f.name,a:k===1?b*r:a,b:k===0?a/r:b,x:bounds().l,y:bounds().b}
  if(f.label){i.label=f.label;i.a=f.mm;i.b=i.a/r;i.k=0}
@@ -577,20 +611,24 @@ function add(files){
  img.onlostpointercapture=()=>drag=null
  select(i)
  }
- showMessage($('errors'),failed.length?'Could not open '+failed.join(', '):'')
+ showMessage(status,batch[0].label?'':'Added '+(batch.length-failed.length)+' of '+batch.length+' pictures.')
+ showMessage(errors,failed.length?'Could not read '+failed.join(', ')+'. Try a PNG or JPEG copy.':'')
+ }).catch(error=>{
+  // Keep the next import usable even if rendering this batch failed.
+  console.error(error)
+  showMessage($('importStatus'),'')
+  showMessage($('errors'),'Picture import interrupted. Check the picture list before retrying.')
  })
 }
-file.onchange=()=>{add(file.files);file.value=''}
 document.onpaste=e=>add(e.clipboardData.files)
 const area=document.querySelector('article')
 document.ondragover=e=>{e.preventDefault();area.classList.add('over')}
 document.ondragleave=e=>{if(!e.relatedTarget)area.classList.remove('over')}
 document.ondrop=e=>{e.preventDefault();area.classList.remove('over');add(e.dataTransfer.files)}
 printBtn.onclick=()=>{if(printWarning()&&!confirm(printWarning()))return;if(!win||!q.value||confirm(cn()?'请在打印对话框中选择“'+q.value+'”，纸张尺寸为 '+W+' × '+H+' 毫米，缩放设为 100%。':'Choose '+q.value+' in the print dialog. Use '+W+' × '+H+' mm and 100% scale.'))window.print()}
-new ResizeObserver(draw).observe(desk)
 </script><script>
 const bar=document.createElement('section')
-bar.innerHTML='<h2><b>04</b>Print at actual size</h2><button id="pdf">Save exact-size PDF</button><p></p><select id="queue" aria-label="Printer"></select><details hidden id="settings"><summary>Printer settings</summary><div id="driverOptions"></div></details><p id="info"></p><button id="send" style="background:#285444;color:white">Print via CUPS</button><p id="result" role="status"></p>'
+bar.innerHTML='<h2><b>04</b>Print at actual size</h2><p id="printHint" role="status" hidden></p><button id="pdf">Save exact-size PDF</button><p></p><select id="queue" aria-label="Printer"></select><details hidden id="settings"><summary>Printer settings</summary><div id="driverOptions"></div></details><p id="info"></p><button id="send" style="background:#285444;color:white">Print via CUPS</button><p id="result" role="status"></p>'
 $('note').after(bar)
 printBtn.textContent='Print dialog'
 const q=$('queue'),send=$('send'),info=$('info'),result=$('result')
@@ -692,6 +730,13 @@ function refresh(){
  showMessage(send,test?'Print test via CUPS':'Print via CUPS')
  $('cal').onchange=()=>{pattern();refresh()}
  send.hidden=win||!q.value
+ let hint=''
+ if(test){
+  if(invalid)hint='Calibration requires a sheet at least 20 mm wide and 70 mm tall.'
+  else hint=!send.hidden&&ok?'For calibration, use Save test PDF or Print test via CUPS. The print dialog is disabled.':'For calibration, use Save test PDF. The print dialog is disabled.'
+ }else if(!items.length&&!base)hint='Add a picture or PDF to print, or select Test sheet only under Paper.'
+ $('printHint').hidden=!hint
+ showMessage($('printHint'),hint)
  if(!cap){showMessage(info,'Confirm the printer and paper in the system dialog. Use 100% scale or save the PDF.');return}
  messages.delete(info)
  info.textContent=!cap.actualSize?tr('Actual-size printing unavailable'):outside?tr('Outside printer limits')+' · '+range[0]+'–'+range[1]+' × '+range[2]+'–'+range[3]+' mm':
@@ -700,6 +745,7 @@ function refresh(){
 }
 q.onchange=()=>configurePrinter()
 update(true)
+new ResizeObserver(draw).observe(desk)
 async function api(path,body){
  let r=await fetch(path,{method:'POST',headers:{'X-Studio':'TOKEN_HERE'},body})
  if(!r.ok)throw Error(await r.text())
@@ -869,7 +915,7 @@ $('sourcePDF').onchange=async e=>{
 }
 choice.onchange=()=>showPage(+choice.value).catch(e=>showMessage(note,e.message))
 $('clearPDF').onclick=()=>{canvas.width=1;base=null;doc=null;lockPaper(false);choice.hidden=$('clearPDF').hidden=true;showMessage(note,'');select(selected)}
-pick.insertAdjacentHTML('afterend',`<details id=textPanel><summary>＋ Add or edit text</summary><textarea id=words rows=3 placeholder="Book title, author, notes…" style="width:100%;padding:8px;font:inherit"></textarea><div class=row><label>Size · pt<input id=points type=number value=12 min=4 max=144></label><label>Ink<input id=ink style="height:39px" type=color value="#303632"></label></div><select id=font aria-label="Typeface"><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monospace</option></select><input hidden multiple type=file id=fontFile accept=".ttf,.otf,.woff,.woff2"><button id=loadFace>＋ Import fonts</button><small id=faceMsg>Uses local fonts with fallback. Imported fonts last for this session.</small><button id=addText>Add text</button><button id=editText>Update selected text</button><small>Use line breaks for multiple lines. Drag to position.</small></details>`)
+$('pickHint').insertAdjacentHTML('afterend',`<details id=textPanel><summary>＋ Add or edit text</summary><textarea id=words rows=3 placeholder="Book title, author, notes…" style="width:100%;padding:8px;font:inherit"></textarea><div class=row><label>Size · pt<input id=points type=number value=12 min=4 max=144></label><label>Ink<input id=ink style="height:39px" type=color value="#303632"></label></div><select id=font aria-label="Typeface"><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monospace</option></select><input hidden multiple type=file id=fontFile accept=".ttf,.otf,.woff,.woff2"><button id=loadFace>＋ Import fonts</button><small id=faceMsg>Uses local fonts with fallback. Imported fonts last for this session.</small><button id=addText>Add text</button><button id=editText>Update selected text</button><small>Use line breaks for multiple lines. Drag to position.</small></details>`)
 const faceMenu=$('font')
 for(let [label,value] of [
  ['宋体 · Noto Serif SC','"Noto Serif CJK SC","Songti SC",SimSun,serif'],
@@ -1019,11 +1065,12 @@ initialize().catch(e=>{$('language').disabled=false;message(e.message)})
 """
 
 
-with http.HTTPServer(('127.0.0.1',0),App) as server:
-    host='127.0.0.1:'+str(server.server_port)
-    url='http://'+host
-    if sys.stdout: print(url,flush=True)
-    launch(url)
-    server.timeout=3
-    while time.monotonic()-last<300:
-        server.handle_request()
+if __name__ == '__main__':
+    with http.HTTPServer(('127.0.0.1',0),App) as server:
+        host='127.0.0.1:'+str(server.server_port)
+        url='http://'+host
+        if sys.stdout: print(url,flush=True)
+        launch(url)
+        server.timeout=3
+        while time.monotonic()-last<300:
+            server.handle_request()

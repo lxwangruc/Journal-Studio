@@ -34,6 +34,8 @@ def check(work):
                XDG_CONFIG_HOME=str(work), BROWSER='true')
     image = work / 'sample.png'
     Image.new('RGB', (200, 300), '#426945').save(image)
+    second = work / 'second.jpg'
+    Image.new('RGB', (240, 180), '#cc7733').save(second)
     template = work / 'template.pdf'
     with fitz.open() as doc:
         page = doc.new_page(width=297*72/25.4, height=210*72/25.4)
@@ -45,7 +47,10 @@ def check(work):
         url = server.stdout.readline().strip()
         assert url.startswith('http://127.0.0.1:')
         with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+            if os.getenv('STUDIO_TEST_BROWSER') == 'firefox':
+                browser = p.firefox.launch()
+            else:
+                browser = p.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
             t = browser.new_page()
             errors = []
             t.on('pageerror', lambda error: errors.append(str(error)))
@@ -56,7 +61,8 @@ def check(work):
             t.select_option('#paper', '77,105')
             with t.expect_file_chooser() as picker:
                 t.click('#pick')
-            picker.value.set_files([image, image])
+            assert picker.value.is_multiple()
+            picker.value.set_files([image, second])
             t.wait_for_function('items.length===2 && !blocked')
             t.on('dialog', lambda dialog: dialog.accept())
             t.click('#send')
@@ -97,11 +103,27 @@ def check(work):
             assert t.evaluate('[...paper.options].filter(o=>!o.disabled).length===3')
             t.select_option('#paper', '100,148')
             assert t.evaluate('media()==="Postcard" && hardwareInsets().bottom===3.7')
+            assert t.evaluate('printBtn.disabled && send.disabled && $("pdf").disabled')
+            assert '校准页' in t.inner_text('#printHint')
+            t.check('#cal')
+            assert t.evaluate('printBtn.disabled && !send.disabled && !$("pdf").disabled')
+            t.uncheck('#cal')
             with t.expect_file_chooser() as picker:
                 t.click('#empty')
-            picker.value.set_files(image)
-            t.wait_for_function('items.length===1')
+            assert picker.value.is_multiple()
+            picker.value.set_files([image, second])
+            t.wait_for_function('items.length===2 && !blocked')
+            assert t.evaluate('items.map(i=>i.name)') == [image.name, second.name]
+            t.click('#remove')
+            with t.expect_file_chooser() as picker:
+                t.click('#pick')
+            picker.value.set_files(second)
+            t.wait_for_function('items.length===2 && !blocked')
+            assert t.evaluate('items.map(i=>i.name)') == [image.name, second.name]
+            t.click('#remove')
+            assert t.evaluate('items.length===1')
             assert t.evaluate('selected.a===35 && printWarning().length>0')
+            assert t.evaluate('!printBtn.disabled && !send.disabled && $("printHint").hidden')
             t.click('#fitPicture')
             assert t.evaluate('selected.a===35 && selected.y===3.7 && !printWarning()')
             t.click('#sides summary')
