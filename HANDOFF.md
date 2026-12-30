@@ -1,0 +1,63 @@
+# Journal Studio · Codex handoff
+
+## State at handoff
+
+Version 0.9 is the first publication candidate. The initial source and installer snapshot is commit `215a1fa`. The handoff commit adds developer documentation, a portable Linux test and VS Code tasks. The app and installers are unchanged. Earlier prototypes were separate downloads and have no Git commit history here.
+
+The intended public project is [lxwangruc/Journal-Studio](https://github.com/lxwangruc/Journal-Studio). Publication was pending when this handoff was written. Check GitHub before creating anything. The project owner has not selected an application license. The bundled dependencies retain their own licenses.
+
+## Run in VS Code
+
+Open this folder, which contains AGENTS.md, studio.py and assets/. Use **Terminal → Run Task → Journal Studio: Run from source** or run the following command in the integrated terminal.
+
+```sh
+python3 studio.py
+```
+
+The local server prints its loopback URL and tries to launch a browser. Open that URL manually if needed. Stop with Ctrl+C. Avoid confusing this source instance with a previously installed launcher. The runtime uses Python 3.9+ standard library modules. The PDF libraries are already bundled. Test dependencies below are separate.
+
+## Architecture and layout
+
+| Component | Responsibilities |
+|---|---|
+| studio.py, Python portion | Browser launch, preferences, OS integration, CUPS, loopback HTTP and asset delivery |
+| Embedded HTML and JavaScript | Paper and canvas state, zoom, translation, PNG text overlays, image layout and printing |
+| assets/ | PDF.js preview and worker, pdf-lib export, font resources, character maps and license notices |
+| package.sh / setup.nsi | Debian package and optional NSIS installer with embedded Windows Python |
+| configure.py | Rewrites the GitHub destination for a fork. Check both READMEs and package metadata afterward. |
+| installers/ | Pinned 0.9 artifacts. Source edits alone do not rebuild them. |
+
+Read the implementation around draw, render, update, fit, arrange, showPage, composite, pdf, printPDF and refresh. The CSS display scale is separate from document geometry. A 3 mm guide applies by default. The edge override allows zero coordinates but cannot override printer hardware. The preview uses the selected template page. The normal PDF export retains page content, while added text becomes a transparent bitmap. The simpler image-only path uses lossless compressed RGB. Preserve the calibration page with 3 and 8 mm frames and a 50 mm measuring line.
+
+Linux presets live under XDG_CONFIG_HOME or ~/.config in JournalStudio/preferences.json. Windows uses the roaming application-data folder. Presets, language and printer profiles persist. Current layouts and imported fonts are session-only. Changing template pages keeps the overlays. The app exports one selected page at a time. A future editable project format has been discussed but has not been specified.
+
+## Linux verification
+
+On Linux Mint, use a dedicated virtual environment for test tools. If needed, install python3-venv through the OS package manager.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install playwright pymupdf pillow
+.venv/bin/python -m playwright install chromium
+.venv/bin/python tests/linux_smoke.py
+```
+
+The test launches the source server using temporary preferences and mock lpstat, lpoptions and lp commands. It creates its own sample files. To use a local Chromium binary instead of downloading a browser, set CHROMIUM_PATH to the executable path. The VS Code Linux test task uses .venv/bin/python.
+
+Tested under Linux with Chromium and simulated CUPS: two 35 mm pictures on 77 × 105 mm, A4 landscape import and export, portrait CUPS job geometry, language switching with an open layout, and preference restoration. Earlier checks covered rotation, fit, font import, calibration and the owner's physical printer workflow. A full physical retest of 0.9 remains outstanding.
+
+## Printer reference
+
+The Epson ET-2850 queue used in development reported a 54–215.9 mm feed width and 86–1200 mm feed length. Its standard A4 and Letter printable regions have approximately 3 mm margins. Custom-size margins are estimates. Other models may differ. A common use case is cutting two 110 × 210 mm A5 Slim inserts from landscape A4, leaving 77 × 210 mm for covers. Half of that strip is 77 × 105 mm. Test this case when changing layout calculations.
+
+## Other platforms and releases
+
+Windows uses the system print dialog. The embedded Windows files were extracted and compared with the build. Simulated interface tests passed. Native Windows installation, printer drivers and physical output are unverified. Review WINDOWS-TEST.md and the Actions run after publishing. The workflow checks the pinned binary and uses a stub for the print dialog. It does not build the current source. macOS browser launch is experimental and untested. Both READMEs include instructions.
+
+Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when makensis is available and ../win contains the official Windows x64 Python embeddable distribution. See README.md. Review the package outputs in dist/ before replacing tracked installers. For a new version, update UI version, package metadata, README links, workflow paths and SHA-256 assertion in tests/windows_smoke.py. Keep the workflow read-only unless a release task explicitly requires more.
+
+## Open decisions
+
+- Review the first native Windows CI run and collect macOS feedback.
+- Decide which license to use before advertising reuse rights.
+- Consider editable project saving, persistent imported fonts and independent multi-page editing after stabilizing the first release. These are ideas, not committed scope.

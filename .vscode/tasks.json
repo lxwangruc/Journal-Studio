@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Journal Studio: Run from source",
+      "type": "process",
+      "command": "python3",
+      "windows": {"command": "python"},
+      "args": ["${workspaceFolder}/studio.py"],
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": [],
+      "presentation": {"reveal": "always", "panel": "dedicated"}
+    },
+    {
+      "label": "Journal Studio: Linux smoke test",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["tests/linux_smoke.py"],
+      "options": {"cwd": "${workspaceFolder}"},
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Journal Studio: Build packages on Linux",
+      "type": "process",
+      "command": "sh",
+      "args": ["package.sh"],
+      "options": {"cwd": "${workspaceFolder}"},
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}
