@@ -8,6 +8,15 @@ Journal Studio is a free, local-first layout and printing app for journal keeper
 
 Choose **English** or **简体中文** in the top bar. The app remembers your language, paper presets and printer profiles on this computer. Images and PDFs stay local. No account is required.
 
+## Try v0.10 from source
+
+The downloads below contain v0.9. To try the development version, keep `studio.py`, `printing/` and `assets/` together and run `python3 studio.py`. Back up your preferences before switching between versions. The development version reads v0.9 profiles and saves driver settings by name. v0.9 expects them in a different format.
+
+1. On Linux, choose a CUPS queue under **Manage printers & defaults**. The SELPHY CP1300 offers Postcard (100 × 148 mm), L (89 × 119 mm) and Card (54 × 86 mm) when listed by the driver. Select **Borderless** for the corresponding native media. The Epson ET-2850 still supports custom offcuts. Select **PDF / system dialog** to design freely without the printer’s paper restrictions.
+2. Check **Printable area** for known printer limits. The solid outline shows the hardware boundary. The dashed layout guide starts at 3 mm and can be adjusted separately on each side. Guides rotate with the sheet. Placement at 0 mm can still be clipped by the printer.
+3. Switching paper, printer or template page keeps picture dimensions and positions. If a picture falls outside the sheet or guide, move it or use **Fit selected picture** to move it inside the available area and shrink it proportionally if necessary. **Fit** above the page changes only the zoom.
+4. Save the setup as a default profile to restore the media, guides and available driver settings. CUPS jobs request actual size. **Physical SELPHY output is unverified.** Borderless printing may enlarge or crop artwork. Measure a calibration print before using a finished layout.
+
 ## Get started with v0.9
 
 | Platform | How to start |
@@ -20,7 +29,7 @@ Choose **English** or **简体中文** in the top bar. The app remembers your la
 
 **Untested on macOS.** There is no Mac installer yet. You can try the same interface in a browser using Python 3.9 or newer. No pip packages are required.
 
-1. On the repository page choose **Code → Download ZIP**. Double-click the ZIP in Finder to extract it. Open the extracted folder and check that `studio.py` and `assets/` are side by side.
+1. On the repository page choose **Code → Download ZIP**. Double-click the ZIP in Finder to extract it. Open the extracted folder and check that `studio.py` and `assets/` are side by side, along with `printing/` for v0.10.
 2. Open **Terminal** and run `python3 --version`. If Python is missing or older than 3.9, install a current [Python 3 release for macOS](https://www.python.org/downloads/macos/), then reopen Terminal.
 3. In Terminal, type `cd` followed by a space. Drag the extracted folder from Finder into Terminal and press Return. Then run the following command.
 
@@ -43,7 +52,7 @@ If you try it on a Mac, please [share your results](https://github.com/lxwangruc
 
 **Check dimensions before printing.** Use a locked width or height to keep the original proportions. Start with full-resolution images. Changing the paper, guide or template page in v0.9 can shrink or move pictures to fit. Recheck their sizes and positions after these changes. For a new printer or paper, measure the calibration line before using your best paper.
 
-**Save before closing.** The layout lives in memory. Only the selected PDF page is exported. Switching pages keeps the overlays and may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
+**Save before closing.** The layout lives in memory. Only the selected PDF page is exported. Switching pages keeps the overlays. In v0.9 this may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
 
 ## Printer setup
 

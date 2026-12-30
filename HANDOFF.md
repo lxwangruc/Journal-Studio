@@ -1,6 +1,16 @@
 # Journal Studio · Codex handoff
 
-## State at handoff
+## v0.10 development branch
+
+The source and local package recipes target 0.10-dev. The public downloads and Windows Actions hash remain pinned to 0.9. No release or application license has been selected.
+
+- Run `python3 -m unittest discover -s tests` for fixture tests and `.venv/bin/python tests/linux_smoke.py` for the Chromium integration test. The suite exercises legacy profile loading, Canon media, asymmetric guides, rotation, explicit fitting and mock submissions. Both passed on Linux.
+- `printing/cups.py` reads queue capabilities and optional model metadata. `profiles.py` contains model policies. `capabilities.py` resolves driver choices and `validation.py` checks the print request against the server snapshot. Keep raw CUPS identifiers separate from translated labels.
+- Hardware insets use feed coordinates. The UI transforms these to document coordinates. Saved guides are in document coordinates. Layout or guide conflicts block output until resolved. Hardware conflicts prompt before printing. Fit selected picture respects known hardware limits and active guides.
+- Version 2 profiles use named options. Back up v0.9 preferences before testing a downgrade. Use temporary test directories. Model margins come from supplied measurements and are not live IPP queries. Unknown margins remain unknown.
+- Both development installers were built locally and extracted to compare the source and assets. The Windows UI smoke scenario passed under Linux Chromium with a mock queue and stubbed print dialog. Native Windows installation and physical SELPHY calibration are outstanding.
+
+## v0.9 baseline
 
 Version 0.9 is the first publication candidate. The initial source and installer snapshot is commit `215a1fa`. The handoff commit adds developer documentation, a portable Linux test and VS Code tasks. The app and installers are unchanged. Earlier prototypes were separate downloads and have no Git commit history here.
 
@@ -58,7 +68,7 @@ Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when 
 
 ## Proposed roadmap
 
-Discuss v0.10 printer capabilities before implementation. Keep discovered capabilities separate from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical output is unverified. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
+The approved v0.10 architecture separates discovered capabilities from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical output is unverified. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
 
 Later milestones are cut-apart layouts (v0.11), free composition (v0.12), editable projects (v0.13) and cross-platform release preparation (v1.0). These are plans only.
 
