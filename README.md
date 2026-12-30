@@ -1,0 +1,56 @@
+# Journal Studio
+
+[简体中文](README.zh-CN.md) · [Try it on macOS](#macos) · [Report a problem](https://github.com/lxwangruc/Journal-Studio/issues)
+
+Journal Studio is a small, local print-layout app for paper journals. Print a single book cover on a leftover strip of paper, arrange photos at exact sizes, or use a PDF reading journal as a background and add an image and title.
+
+Choose **English** or **简体中文** in the top bar. The app remembers your language, paper presets and printer profiles on this computer. Images and PDFs stay local. No account is required.
+
+## Get started with v0.9
+
+| Platform | How to start |
+|---|---|
+| Linux Mint, Debian, Ubuntu | [Download the .deb](installers/Journal-Studio-0.9-Linux.deb?raw=true). Open it with your package manager, then launch Journal Studio from the applications menu. |
+| Windows x64 | [Download the installer](installers/Journal-Studio-0.9-Windows-x64.exe?raw=true). The installer is unsigned. Native Windows testing is pending. See the [test notes](WINDOWS-TEST.md). |
+| macOS | [Run from source in a browser](#macos). Experimental and untested. |
+
+### macOS
+
+**Untested on macOS.** There is no Mac installer yet. You can try the same interface in a browser using Python 3.9 or newer. No pip packages are required.
+
+1. On the repository page choose **Code → Download ZIP**. Double-click the ZIP in Finder to extract it. Open the extracted folder and check that `studio.py` and `assets/` are side by side.
+2. Open **Terminal** and run `python3 --version`. If Python is missing or older than 3.9, install a current [Python 3 release for macOS](https://www.python.org/downloads/macos/), then reopen Terminal.
+3. In Terminal, type `cd` followed by a space. Drag the extracted folder from Finder into Terminal and press Return. Then run the following command.
+
+   ```sh
+   python3 studio.py
+   ```
+
+4. Keep Terminal open. The app tries to open a browser automatically. If it doesn't, copy the full address printed in Terminal, including the port, into a recent Chrome or Firefox window. It looks like `http://127.0.0.1:54321`. The port changes each time.
+5. For a first test, choose **Save exact-size PDF**. Open the result in Preview, choose **File → Print**, match the paper size, and use **100%** scale. Direct printer discovery and printing on macOS are unverified.
+6. Export your work before closing the tab. Press **Control+C** in Terminal to stop the local server. If the page stops responding after the Mac sleeps, rerun the command and use the new address.
+
+If you try it on a Mac, please [share your results](https://github.com/lxwangruc/Journal-Studio/issues) with your macOS version, browser and printer model. A successful launch is useful feedback too.
+
+## Make your first sheet
+
+1. Choose a paper preset or enter the actual sheet width and height in millimetres. For a template, choose **Open PDF as background** and select a page. The PDF sets the sheet dimensions.
+2. Drop in pictures, choose a fixed width or height and drag each one into place. **Arrange all** starts at the lower left with a 1 mm gap. Scroll to zoom, drag blank paper to pan and click **Fit** to see the full page.
+3. Use **Add or edit text** for titles or captions. Imported fonts last for this session. For Chinese text, choose a font that includes Chinese characters.
+4. Export the page or print. **Test sheet only** produces two frames and a 50 mm line so you can check the scale with a ruler.
+
+**Save before closing.** The layout lives in memory. Only the selected PDF page is exported. Switching pages keeps the overlays and may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
+
+## Printer setup
+
+Add the printer in your system settings, refresh the printer list, then save a named profile under **Manage printers & defaults**. Linux direct printing uses CUPS and depends on the sizes reported by the driver. In a system print dialog, confirm the destination, orientation, paper size and 100% scale. Disable extra margins, headers and footers.
+
+The default 3 mm guide keeps pictures away from the edges. **Allow placement to 0 mm** lets you go beyond the guide. Your printer may still clip those areas.
+
+## Development
+
+Run `python3 studio.py` from the project root. The app serves the interface on the loopback address. The local process exits after about five minutes without a browser heartbeat.
+
+On Linux, run `sh package.sh` with `dpkg-deb` installed. For a Windows build, also install NSIS and extract the official Python 3.13.12 Windows x64 embeddable distribution, including its license, into `../win/` before building. Outputs go to `dist/`. The Windows workflow checks the pinned installer in `installers/`, so update the hash and version when replacing that installer.
+
+PDF.js 4.10.38 and pdf-lib 1.17.1 are bundled with their respective [PDF.js](assets/PDFjs-LICENSE) and [pdf-lib](assets/PDFLib-LICENSE) licenses. Avoid attaching personal photos or private journal pages to public issues.
