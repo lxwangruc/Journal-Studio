@@ -84,6 +84,18 @@ def layout(url, simulate=False, source=False):
             (results/'errors.txt').write_text(str(errors),encoding='utf8')
             browser.close()
 
+def wait_for_removal(paths, timeout=30):
+    """NSIS can hand off to a temporary uninstaller before the launcher exits."""
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = [str(path) for path in paths if path.exists()]
+        if not remaining:
+            return
+        if time.monotonic() >= deadline:
+            raise AssertionError('Uninstall left these paths: ' + ', '.join(remaining))
+        time.sleep(.25)
+
+
 def windows():
     import psutil
     assert sys.platform=='win32' and os.getenv('STUDIO_RUNNER')=='github-hosted'
@@ -117,8 +129,8 @@ def windows():
         if proc and proc.is_running():
             proc.terminate()
             proc.wait(15)
-        subprocess.run([str(root/'Uninstall.exe'),'/S','_?='+str(root)],check=True,timeout=90)
-        assert not app.exists() and not shortcut.exists() and not (root/'studio.py').exists()
+        subprocess.run([str(root/'Uninstall.exe'), '/S'], check=True, timeout=90)
+        wait_for_removal([app, shortcut, root/'studio.py'])
         print('PASS removal of app files and shortcut')
 
 def source_test(simulate):
