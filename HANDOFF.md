@@ -6,7 +6,7 @@ The source and local package recipes target 0.10-dev. The public downloads and W
 
 - Run `python3 -m unittest discover -s tests` for fixture tests and `.venv/bin/python tests/linux_smoke.py` for the Chromium integration test. The suite exercises legacy profile loading, Canon media, asymmetric guides, rotation, explicit fitting and mock submissions. The unit tests, Chromium and Firefox checks passed on Linux. Set `STUDIO_TEST_BROWSER=firefox` for the Firefox run after installing it through Playwright.
 - `printing/cups.py` reads queue capabilities and optional model metadata. `profiles.py` contains model policies. `capabilities.py` resolves driver choices and `validation.py` checks the print request against the server snapshot. Keep raw CUPS identifiers separate from translated labels.
-- Crops are session-only. Store top, right, bottom and left trim amounts in original image pixels. Rotate them into the preview orientation and back when applying. Each crop uses the original source. The resulting full-resolution PNG feeds the existing preview and both PDF paths. The Linux smoke test checks free and locked sizes, rotation, reset and mock CUPS output.
+- Project files retain editable crops. Store top, right, bottom and left trim amounts in original image pixels. Rotate them into the preview orientation and back when applying. Each crop uses the original source. The resulting full-resolution PNG feeds the existing preview and both PDF paths. The Linux smoke test checks free and locked sizes, rotation, reset and mock CUPS output.
 - Hardware insets use feed coordinates. The UI transforms these to document coordinates. Saved guides are in document coordinates. Layout or guide conflicts block output until resolved. Hardware conflicts prompt before printing. Fit selected picture respects known hardware limits and active guides.
 - Version 2 profiles use named options. Back up v0.9 preferences before testing a downgrade. Use temporary test directories. Model margins come from supplied measurements and are not live IPP queries. Unknown margins remain unknown.
 - Both development installers were built locally and extracted to compare the source and assets. The Windows UI smoke scenario passed under Linux Chromium with a mock queue and stubbed print dialog. Native Windows installation remains outstanding.
@@ -41,7 +41,9 @@ The local server prints its loopback URL and tries to launch a browser. Open tha
 
 Read the implementation around draw, render, update, fit, arrange, showPage, composite, pdf, printPDF and refresh. The CSS display scale is separate from document geometry. A 3 mm guide applies by default. The edge override allows zero coordinates but cannot override printer hardware. The preview uses the selected template page. The normal PDF export retains page content, while added text becomes a transparent bitmap. The simpler image-only path uses lossless compressed RGB. Preserve the calibration page with 3 and 8 mm frames and a 50 mm measuring line.
 
-Linux presets live under XDG_CONFIG_HOME or ~/.config in JournalStudio/preferences.json. Windows uses the roaming application-data folder. Presets, language and printer profiles persist. Current layouts and imported fonts are session-only. Changing template pages keeps the overlays. The app exports one selected page at a time. A future editable project format has been discussed but has not been specified.
+Linux presets live under XDG_CONFIG_HOME or ~/.config in JournalStudio/preferences.json. Windows uses the roaming application-data folder. Presets, language and printer profiles persist. Editable layouts can be saved locally. Imported fonts are session-only. Changing template pages keeps the overlays. The app exports one selected page at a time. The .jstudio format starts with the eight ASCII bytes JSTUDIO1, a four-byte little-endian JSON byte length, a UTF-8 manifest, and embedded binary assets in manifest order. Duplicate sources share one asset. Preserve the original and regenerate cropped PNGs. Text includes its editable fields and rendered PNG. Exclude imported font binaries, history, queue names and printer options.
+
+Undo stores the last 40 layout changes, sharing original image and PDF references. Release object URLs only after all retained states have dropped them. The outer frame box controls bounds, spacing and placement. The photo keeps its dimensions. Preview uses SVG and PDF export uses vector rectangles with the same millimetre insets.
 
 ## Linux verification
 
@@ -72,10 +74,10 @@ Run `sh package.sh` on Linux with dpkg-deb. The script also builds Windows when 
 
 The approved v0.10 architecture separates discovered capabilities from saved user choices. The SELPHY CP1300 advertises custom media, but its default choices should be native Postcard, 89x119mm and 54x86mm with their bordered and borderless variants. Physical measurements cover only the borderless Postcard test above. Use synthetic queue names and fixtures for tests. Preserve Epson custom sizes, generic printing and v0.9 profiles.
 
-Later milestones are cut-apart layouts (v0.11), free composition (v0.12), editable projects (v0.13) and cross-platform release preparation (v1.0). These are plans only.
+Duplication, frames, undo and editable projects were brought forward. Other cut-apart layouts, free composition and release preparation are deferred.
 
 ## Open decisions
 
 - Review the first native Windows CI run and collect macOS feedback.
 - Decide which license to use before advertising reuse rights.
-- Consider editable project saving, persistent imported fonts and independent multi-page editing after stabilizing the first release. These are ideas, not committed scope.
+- Consider persistent imported fonts and independent multi-page editing after stabilizing the first release. These are ideas, not committed scope.

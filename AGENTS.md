@@ -19,5 +19,5 @@ Design in millimetres. Print at actual size. Keep the workflow approachable for 
 
 - studio.py is the editor entry point. printing/ holds CUPS discovery, model policies, capability resolution and job validation. Keep model-specific restrictions there. It includes Python, HTML, CSS and JavaScript. assets/ holds third-party PDF libraries, fonts, maps and licenses. Keep vendored files separate from application edits.
 - Use the VS Code tasks or commands in HANDOFF.md. Run the relevant tests after changes. Report exactly what you ran and distinguish simulation from physical or native Windows tests. The Linux smoke test uses mock printer commands.
-- Keep existing user profiles readable. Avoid storing test data in real user settings. Do not print physical test pages unless the user asks for them.
+- Keep existing user profiles and project files readable. Check the outer frame geometry as well as the picture dimensions. Include undo and save/reopen tests for layout changes. Avoid storing test data in real user settings. Do not print physical test pages unless the user asks for them.
 - Update both READMEs for user-facing changes. Keep version numbers, package filenames and pinned installer tests consistent for releases. Avoid committing temporary files, local credentials, personal data, browser profiles or generated test output.

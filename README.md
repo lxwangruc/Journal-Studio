@@ -19,6 +19,18 @@ On a blank sheet, add a picture or PDF to enable printing. For calibration, sele
 3. Switching paper, printer or template page keeps picture dimensions and positions. If a picture falls outside the sheet or guide, move it or use **Fit selected picture** to move it inside the available area and shrink it proportionally if necessary. **Fit** above the page changes only the zoom.
 4. Save the setup as a default profile to restore the media, guides and available driver settings. CUPS jobs request actual size. Measure a calibration print when changing printers or paper. Borderless printing can enlarge or crop artwork.
 
+### Save and reopen an editable project
+
+Choose **Save project** to download a local `.jstudio` file. **Open project** reloads the sheet, guides, placement, pictures, crops, frames, editable text and selected PDF page. Save again after editing. The browser downloads a new copy. Printer settings stay with your computer.
+
+**Keep project files private.** They contain the original pictures, including cropped-out areas and embedded metadata, and every page of the background PDF. Open only trusted projects. Imported font files are excluded. Existing text keeps its rendered appearance. To edit text made with an imported font, import it again or choose another font.
+
+### Duplicate, frame and undo
+
+- **Duplicate** (Ctrl+D) makes an independent copy with the same size, crop, rotation and frame. It looks for free space with a 1 mm gap. If there is no room, the sheet stays unchanged.
+- **Picture frame** adds a border outside the photo. Thin black adds 0.5 mm per side, white adds 3 mm and double line adds 1.6 mm. Instant photo adds 3 mm on three sides and 10 mm at the bottom before rotation. A 35 × 35 mm photo with the instant frame measures 41 × 48 mm overall. The placement coordinates refer to the outside of the frame. Check **Including frame** before printing.
+- **Undo** (Ctrl+Z) and **Redo** (Ctrl+Shift+Z or Ctrl+Y) cover up to 40 layout edits. A batch of pictures or one drag counts as one edit. Use ⌘ in place of Ctrl on Mac. Opening a project starts a new history. Printer settings and zoom are separate.
+
 ### Crop a picture in v0.10
 
 Select a picture and choose **Crop picture**. Drag the handles to trim it and drag inside the frame to reposition the selection. Expand **Trim from each edge** to enter exact pixel counts. The preview shows the selected pixels and the resulting print size in millimetres.
@@ -74,7 +86,7 @@ If you try it on a Mac, please [share your results](https://github.com/lxwangruc
 
 **Check dimensions before printing.** Use a locked width or height to keep the original proportions. Start with full-resolution images. Changing the paper, guide or template page in v0.9 can shrink or move pictures to fit. Recheck their sizes and positions after these changes. For a new printer or paper, measure the calibration line before using your best paper.
 
-**Save before closing.** The layout lives in memory. Only the selected PDF page is exported. Switching pages keeps the overlays. In v0.9 this may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
+**Save before closing.** Use Save project in the development version or export a PDF in v0.9. Layouts are not auto-saved. Only the selected PDF page is exported. Switching pages keeps the overlays. In v0.9 this may resize them. Added text is rasterized on export. The original PDF is unchanged. Use unlocked, flat PDFs from trusted sources.
 
 ## Printer setup
 
