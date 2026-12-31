@@ -146,8 +146,29 @@ html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport co
 #cropDialog #cropRule{font-size:13px;margin:8px 0}
 #cropDialog label{min-width:60px}
 @media print{#cropDialog{display:none!important}}
+
+#projectBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 4%;border-bottom:1px solid #deded5;background:#f4f5ef}
+#projectBar button{width:auto;padding:7px 12px}
+#projectStatus{flex:1;min-width:12em}
+@media screen and (min-width:800px){
+ #projectBar{position:sticky;top:0;z-index:10}
+ article{top:var(--bar-height);height:calc(100vh - var(--bar-height))}
+ html{scroll-padding-top:var(--bar-height)}
+}
+#frameLabel{margin:4px 0 12px}
+#outerSize{display:block;margin-top:4px}
+.photoFrame{position:absolute;pointer-events:none}
+@media screen{.photoFrame{outline:1px solid #ced6cd}}
+@media print{#projectBar{display:none!important}}
 </style><style id=page></style>
 <header><strong>Journal <i>Studio</i> <small>0.10-dev</small></strong><div class=row><select id=language aria-label="Language" disabled><option value="en" lang="en">English</option><option value="zh-CN" lang="zh-CN">简体中文</option></select><button id=printBtn disabled>Print sheet</button></div></header>
+<nav id="projectBar" aria-label="Project and editing">
+ <input id="projectFile" type=file hidden accept=".jstudio">
+ <button id="openProject">Open project</button><button id="saveProject">Save project</button>
+ <button id="undo" disabled>↶ Undo</button><button id="redo" disabled>↷ Redo</button>
+ <small id="projectStatus" role=status></small>
+</nav>
+
 <script src="/assets/pdf-lib.min.js"></script><main><aside>
 <section><h2><b>01</b>Paper</h2>
 <select id=paper aria-label="Paper size"><option value="215.9,279.4">US Letter</option><option value="210,297">A4</option><option value="148,210">A5</option><option value="110,210">A5 Slim</option><option value="70,99">Journal Mini · 70 × 99</option><option value="77,105">Half strip · 77 × 105</option><option value="77,210">Journal strip</option><option value="">Custom</option></select>
@@ -160,7 +181,13 @@ html=r"""<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport co
 <div class=row><label>Top<input type=number min=0 step=any value=3 id=gTop></label><label>Bottom<input type=number min=0 step=any value=3 id=gBottom></label></div></details>
 <label><input type=checkbox id=override> Allow placement to 0 mm</label><small>Unchecked limits placement to the guide. Your printer may clip closer to the edge.</small><p><label><input type=checkbox id=cal> Test sheet only · PDF / CUPS</label></p><small id=hint>Test prints thin frames 3 and 8 mm from each edge and a 50 mm vertical line. Pictures stay in your layout.</small></section>
 <section><h2><b>02</b>Picture</h2><input hidden multiple type=file accept="image/*" id=file><button id=pick aria-describedby="pickHint">＋ Add pictures</button><small id="pickHint">Hold Ctrl (⌘ on Mac) to select several pictures, or add them one at a time.</small>
-<p id=importStatus role=status></p><p id=errors role=alert style="color:#a32b18;overflow-wrap:anywhere"></p><p id=ppi></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id=crop style="margin-bottom:8px">Crop picture</button><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
+<p id=importStatus role=status></p><p id=errors role=alert style="color:#a32b18;overflow-wrap:anywhere"></p><p id=ppi></p><select id=list aria-label="Selected picture" hidden></select><div id=tools hidden><button id="duplicate" style="margin-bottom:8px">Duplicate</button>
+<label id="frameLabel">Picture frame<select id="frame">
+ <option value="none">No frame</option><option value="black">Thin black</option>
+ <option value="white">White photo border</option><option value="double">Double line</option>
+ <option value="instant">Instant photo</option>
+</select><small id="outerSize"></small></label>
+<button id=crop style="margin-bottom:8px">Crop picture</button><button id=fitPicture>Fit selected picture</button><button id=rotate style="margin-top:8px">↻ Rotate 90° clockwise</button><div class=row style="margin-top:8px"><button id=arrange>Arrange all</button><button id=remove>Remove</button></div><button id=same style="margin-top:8px">Match locked size &amp; arrange</button><small>Uses selected width or height · 1 mm gap</small></div><p id=warning role=alert style="color:#a32b18"></p><select id=mode aria-label="Sizing mode"><option>Lock width · auto height</option><option>Lock height · auto width</option><option>Free dimensions</option></select>
 <div class=row><label>Width · mm<input type=number id=w value=35></label><label>Height · mm<input type=number id=h value=50></label></div></section>
 <section><h2><b>03</b>Placement</h2><button id=reset>↙　Align lower left</button>
 <div class=row><label>From left · mm<input id=x type=number value=3></label><label>From bottom · mm<input id=y type=number value=3></label></div>
@@ -201,6 +228,20 @@ let W,H,R=0,scale,drag
 const round=v=>+v.toFixed(3),clamp=(v,l,u)=>Math.min(u,Math.max(l,v)),num=(e,d)=>Number.isFinite(e.valueAsNumber)?e.valueAsNumber:d
 let locale='en'
 const zh={
+ "Project and editing":"项目与编辑","Open project":"打开项目","Save project":"保存项目",
+ "↶ Undo":"↶ 撤销","↷ Redo":"↷ 重做","Duplicate":"创建副本",
+ "Picture frame":"相框","No frame":"无边框","Thin black":"黑色细边",
+ "White photo border":"白色相纸边框","Double line":"双线边框","Instant photo":"拍立得相框",
+ "Including frame":"含相框尺寸",
+ "No space for a copy at this size. Move or resize pictures first.":"没有足够空间放置同尺寸副本。请先移动图片或调整尺寸。",
+ "Could not restore this edit.":"无法恢复这次编辑。",
+ "Download started. The project includes uncropped pictures and the entire background PDF.":"已开始下载。项目包含未裁剪的原图和完整的底图 PDF。",
+ "Could not save the project. Your layout is still open.":"无法保存项目。当前排版仍然保留。",
+ "Open this project and replace the current layout? Save any changes first.":"确定打开此项目并替换当前排版吗？请先保存更改。",
+ "Project opened. Check printer and paper before printing.":"项目已打开。打印前请核对打印机和纸张。",
+ "Could not open this project. Check the file and version.":"无法打开项目。请检查文件和版本。",
+ "Choose a font to edit this saved text.":"请选择字体以编辑已保存的文字。",
+
  "Free crop · Trim at the current scale.":"自由裁剪 · 保持当前比例，裁去边缘。",
  "Width locked · Height follows the crop.":"宽度已锁定 · 高度随选区比例调整。",
  "Height locked · Width follows the crop.":"高度已锁定 · 宽度随选区比例调整。",
@@ -498,6 +539,7 @@ function bounds(hardware=null){
  return {l:edge('left'),r:W-edge('right'),b:edge('bottom'),t:H-edge('top')}
 }
 function outside(i,{l,r,b,t}){
+ i=frameBox(i)
  return i.x<l-1e-6||i.y<b-1e-6||i.x+i.a>r+1e-6||i.y+i.b>t+1e-6
 }
 function inset({left,right,top,bottom}){
@@ -511,16 +553,20 @@ sheet.style.setProperty('--w',W+'mm');sheet.style.setProperty('--h',H+'mm')
 const current=feed()
 $('page').textContent='@page{size:'+(current.name==='Custom'?W+'mm '+H+'mm':current.name+(W>H?' landscape':' portrait'))+';margin:0}'
 $('guide').style.inset=inset(guideInsets())
-render();refresh()
+render();refresh();recordLayout()
 }
 let base=null,doc=null;let items=[],selected=null,blocked=false
-const overlaps=(a,b,g=0)=>a.x+a.a+g>b.x+.000001&&b.x+b.a+g>a.x+.000001&&a.y+a.b+g>b.y+.000001&&b.y+b.b+g>a.y+.000001
+function overlaps(a,b,g=0){
+ a=frameBox(a);b=frameBox(b)
+ return a.x+a.a+g>b.x+.000001&&b.x+b.a+g>a.x+.000001&&a.y+a.b+g>b.y+.000001&&b.y+b.b+g>a.y+.000001
+}
 function place(i,others){
  let {l,r,b,t}=bounds()
- let xs=[l,...others.map(j=>j.x+j.a+1)].sort((a,b)=>a-b)
- let ys=[b,...others.map(j=>j.y+j.b+1)].sort((a,b)=>a-b)
+ let outer=frameBox(i),boxes=others.map(frameBox)
+ let xs=[l,...boxes.map(j=>j.x+j.a+1)].sort((a,b)=>a-b)
+ let ys=[b,...boxes.map(j=>j.y+j.b+1)].sort((a,b)=>a-b)
  for(let v of ys)for(let u of xs){
- if(u+i.a>r+.000001||v+i.b>t+.000001)continue
+ if(u<l||v<b||u+outer.a>r+.000001||v+outer.b>t+.000001)continue
  if(!others.some(j=>overlaps({...i,x:u,y:v},j,1))){i.x=u;i.y=v;return true}
  }
  return false
@@ -532,12 +578,13 @@ function select(i){
  draw()
 }
 function constrain(i,box=bounds()){
- const {l,r,b,t}=box
- i.x=Math.max(l,Math.min(i.x,r-i.a));i.y=Math.max(b,Math.min(i.y,t-i.b))
+ const {l,r,b,t}=box,outer=frameBox(i)
+ i.x=Math.max(l,Math.min(i.x,r-outer.a));i.y=Math.max(b,Math.min(i.y,t-outer.b))
 }
 $('fitPicture').onclick=()=>{
  const box=bounds(hardwareInsets()),i=selected
- const factor=Math.min(1,(box.r-box.l)/i.a,(box.t-box.b)/i.b)
+ const outer=frameBox(i)
+ const factor=Math.min(1,(box.r-box.l-outer.a+i.a)/i.a,(box.t-box.b-outer.b+i.b)/i.b)
  if(factor<=0)return showMessage($('note'),'Guide insets leave no space. Reduce the guides.')
  i.a*=factor;i.b*=factor;constrain(i,box);select(i)
 }
@@ -558,9 +605,15 @@ function render(){
  const beyond=items.filter(i=>outside(i,box))
  beyond.forEach(i=>bad.add(i))
  blocked=bad.size>0
+ sheet.querySelectorAll('.photoFrame').forEach(node=>node.remove())
+ $('frameLabel').hidden=!selected||!!selected.label
+ $('frame').value=selected?.frame||'none'
+ const outer=selected&&frameBox(selected)
+ $('outerSize').textContent=outer?.rings.length?tr('Including frame')+' · '+round(outer.a)+' × '+round(outer.b)+' mm':''
  for(let i of items){
- const odd=i.turn%2
- Object.assign(i.img.style,{left:(i.x+i.a/2)/W*100+'%',bottom:(i.y+i.b/2)/H*100+'%',width:(odd?i.b:i.a)/W*100+'%',height:(odd?i.a:i.b)/H*100+'%',transform:'translate(-50%,50%) rotate('+i.turn*90+'deg)'})
+ const odd=i.turn%2,box=frameBox(i)
+ framePreview(i,box)
+ Object.assign(i.img.style,{left:(i.x+box.left+i.a/2)/W*100+'%',bottom:(i.y+box.bottom+i.b/2)/H*100+'%',width:(odd?i.b:i.a)/W*100+'%',height:(odd?i.a:i.b)/H*100+'%',transform:'translate(-50%,50%) rotate('+i.turn*90+'deg)'})
  i.img.className=bad.has(i)?'collision':i===selected?'chosen':''
  }
  $('list').replaceChildren(...items.map((i,n)=>new Option((bad.has(i)?'⚠ ':'')+(n+1)+' · '+i.name,n,false,i===selected)))
@@ -577,7 +630,7 @@ function render(){
 
 }
 $('list').onchange=()=>select(items[+$('list').value])
-$('remove').onclick=()=>{selected.img.remove();URL.revokeObjectURL(selected.img.src);if(selected.original&&selected.original!==selected.img)URL.revokeObjectURL(selected.original.src);items.splice(items.indexOf(selected),1);select(items.at(-1))}
+$('remove').onclick=()=>{selected.img.remove();items.splice(items.indexOf(selected),1);select(items.at(-1))}
 $('arrange').onclick=arrange
 $('rotate').onclick=()=>{
  const i=selected
@@ -653,11 +706,45 @@ pick.onclick=$('empty').onclick=()=>$('file').click()
 function attachPicture(i){
  const img=i.img
  img.draggable=false
- img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);select(i);drag=[e.clientX,e.clientY,i.x,i.y]}
+ img.onpointerdown=e=>{img.setPointerCapture(e.pointerId);select(i);drag=[e.clientX,e.clientY,i.x,i.y];historyButtons()}
  img.onpointermove=e=>{if(!drag||selected!==i)return;i.x=drag[2]+(e.clientX-drag[0])/scale;i.y=drag[3]-(e.clientY-drag[1])/scale;constrain(i);select(i)}
- img.onlostpointercapture=()=>drag=null
+ img.onlostpointercapture=()=>{drag=null;recordLayout();historyButtons()}
 }
 // Keep crop edges in source pixels. The dialog shows them in sheet orientation.
+// Each ring is a filled rectangle inset from the outer edge, in millimetres.
+const frameStyles={
+ none:{pad:[0,0,0,0],rings:[]},
+ black:{pad:[.5,.5,.5,.5],rings:[[0,24]]},
+ white:{pad:[3,3,3,3],rings:[[0,255]]},
+ double:{pad:[1.6,1.6,1.6,1.6],rings:[[0,24],[.35,255],[1,24],[1.25,255]]},
+ instant:{pad:[3,3,10,3],rings:[[0,255]]}
+}
+function frameBox(i){
+ const style=frameStyles[i.frame||'none']
+ const [top,right,bottom,left]=rotateEdges(style.pad,i.turn)
+ return {x:i.x,y:i.y,a:i.a+left+right,b:i.b+top+bottom,left,bottom,rings:style.rings}
+}
+function framePreview(i,box){
+ if(!box.rings.length)return
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('class','photoFrame')
+ svg.setAttribute('viewBox','0 0 '+box.a+' '+box.b)
+ svg.setAttribute('preserveAspectRatio','none')
+ svg.setAttribute('aria-hidden','true')
+ Object.assign(svg.style,{left:i.x/W*100+'%',bottom:i.y/H*100+'%',width:box.a/W*100+'%',height:box.b/H*100+'%'})
+ for(const [inset,gray] of box.rings){
+  const rect=document.createElementNS(svg.namespaceURI,'rect')
+  for(const [key,value] of Object.entries({x:inset,y:inset,width:box.a-2*inset,height:box.b-2*inset,fill:'rgb('+[gray,gray,gray]+')'}))
+   rect.setAttribute(key,value)
+  svg.append(rect)
+ }
+ sheet.insertBefore(svg,i.img)
+}
+$('frame').onchange=()=>{
+ if(!selected||selected.label)return
+ selected.frame=$('frame').value
+ select(selected)
+}
 const cropDialog=$('cropDialog'),cropStage=$('cropStage'),cropPreview=$('cropPreview')
 const cropFields=['Top','Right','Bottom','Left'].map(name=>$('crop'+name))
 const rotateEdges=(values,turn)=>values.map((_,n)=>values[(n-turn+4)%4])
@@ -819,6 +906,17 @@ function cropDimensions({item,width,height,trim}){
  const [ot,or,ob,ol]=rotateEdges(item.trim||[0,0,0,0],item.turn)
  return {a:item.a*cols/(width-ol-or),b:item.b*rows/(height-ot-ob),r:ratio,k:2,bothLocked:false}
 }
+async function croppedImage(source,[t,r,b,l]){
+ const c=document.createElement('canvas')
+ c.width=source.naturalWidth-l-r;c.height=source.naturalHeight-t-b
+ c.getContext('2d').drawImage(source,l,t,c.width,c.height,0,0,c.width,c.height)
+ const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'))
+ if(!blob)throw Error('Crop failed')
+ const next=new Image()
+ next.src=URL.createObjectURL(blob)
+ try{await next.decode();return next}
+ catch(e){URL.revokeObjectURL(next.src);throw e}
+}
 $('cropApply').onclick=async()=>{
  const edit=cropEdit,{item,source}=edit
  const trim=rotateEdges(edit.trim,-item.turn)
@@ -828,28 +926,17 @@ $('cropApply').onclick=async()=>{
   select(item)
   return
  }
- const [t,r,b,l]=trim
  let next=source
  cropDialog.inert=true
  edit.busy=true
  try{
-  if(trim.some(Boolean)){
-   const c=document.createElement('canvas')
-   c.width=source.naturalWidth-l-r;c.height=source.naturalHeight-t-b
-   c.getContext('2d').drawImage(source,l,t,c.width,c.height,0,0,c.width,c.height)
-   const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'))
-   if(!blob)throw Error('Crop failed')
-   next=new Image()
-   next.src=URL.createObjectURL(blob)
-   await next.decode()
-  }
+  if(trim.some(Boolean))next=await croppedImage(source,trim)
   if(!cropDialog.open||cropEdit!==edit||!items.includes(item)){
    if(next!==source)URL.revokeObjectURL(next.src)
    return
   }
   const previous=item.img
   previous.replaceWith(next)
-  if(previous!==source)URL.revokeObjectURL(previous.src)
   Object.assign(item,cropDimensions(edit),{original:source,img:next,trim})
   attachPicture(item)
   cropDialog.close()
@@ -866,7 +953,8 @@ $('cropApply').onclick=async()=>{
 let chain=Promise.resolve()
 function add(files){
  let batch=Array.from(files)
- if(!batch.length)return
+ if(!batch.length||restoring)return
+ beginEdit()
  chain=chain.then(async()=>{
  let a=selected?.label?35:+w.value,b=+h.value,k=selected?.label?0:mode.selectedIndex,failed=[]
  const status=$('importStatus'),errors=$('errors')
@@ -896,7 +984,7 @@ function add(files){
   console.error(error)
   showMessage($('importStatus'),'')
   showMessage($('errors'),'Picture import interrupted. Check the picture list before retrying.')
- })
+ }).finally(finishEdit)
 }
 document.onpaste=e=>{if(!cropDialog.open)add(e.clipboardData.files)}
 const area=document.querySelector('article')
@@ -1021,9 +1109,234 @@ function refresh(){
   !ok?tr('Choose supported paper for direct printing.'):
   [media(),tr('One-sided · actual size requested.'),g?'':tr('Printer margins unknown. Check the paper and feed limits.'),printWarning()].filter(Boolean).join(' ')
 }
+// Images and PDFs are immutable resources. Store only references and editable
+// values per history entry, and release unused object URLs when history expires.
+const undoStack=[],redoStack=[]
+let lastLayout=null,recording=false,editing=0,restoring=false
+function state(){
+ return {width:W,height:H,guides:guideInsets(),edge:override.checked,
+         pdf:base?doc:null,page:base?.n,focus:items.indexOf(selected),
+         pictures:items.map(i=>({...i}))}
+}
+function signature(s){
+ return JSON.stringify([s.width,s.height,s.guides,s.edge,s.page,s.pictures],
+  (key,v)=>v instanceof HTMLImageElement?v.src:v)
+}
+function historyButtons(){
+ const off=!recording||restoring||editing>0||!!drag
+ $('undo').disabled=off||!undoStack.length
+ $('redo').disabled=off||!redoStack.length
+ $('openProject').disabled=$('saveProject').disabled=off
+}
+function releaseUnused(expired){
+ const urls=new Set(),pdfs=new Set()
+ function visit(s,method){
+  if(s.pdf)pdfs[method](s.pdf)
+  for(const i of s.pictures){
+   urls[method](i.img.src)
+   if(i.original)urls[method](i.original.src)
+  }
+ }
+ for(const s of expired)visit(s,'add')
+ for(const s of [lastLayout,...undoStack,...redoStack])visit(s,'delete')
+ for(const url of urls)URL.revokeObjectURL(url)
+ for(const pdf of pdfs)pdf.destroy().catch(()=>{})
+}
+function recordLayout(){
+ if(!recording||restoring||editing||drag)return
+ const next=state()
+ if(lastLayout && (next.pdf!==lastLayout.pdf||signature(next)!==signature(lastLayout))){
+  undoStack.push(lastLayout)
+  const expired=redoStack.splice(0)
+  if(undoStack.length>40)expired.push(undoStack.shift())
+  lastLayout=next
+  if(expired.length)releaseUnused(expired)
+ }else lastLayout=next
+ historyButtons()
+}
+function beginEdit(){editing++;historyButtons()}
+function finishEdit(){editing--;recordLayout();historyButtons()}
+async function travel(from,to){
+ if(restoring||editing||drag||!from.length)return
+ projectBusy(true)
+ try{
+  const next=from.at(-1)
+  await restoreLayout(next)
+  to.push(lastLayout);lastLayout=from.pop()
+ }catch{projectMessage('Could not restore this edit.')}
+ finally{projectBusy(false)}
+}
+$('undo').onclick=()=>travel(undoStack,redoStack)
+$('redo').onclick=()=>travel(redoStack,undoStack)
+document.addEventListener('keydown',e=>{
+ if(!e.ctrlKey&&!e.metaKey||e.altKey||cropDialog.open||e.target.closest('input,textarea,select,[contenteditable]'))return
+ const key=e.key.toLowerCase()
+ const action=key==='z'?(e.shiftKey?'redo':'undo'):key==='y'?'redo':key==='d'?'duplicate':null
+ if(!action||action==='duplicate'&&!selected)return
+ e.preventDefault()
+ if(!editing&&!restoring&&!drag)$(action).click()
+})
+$('duplicate').onclick=()=>{
+ if(!selected||restoring||editing)return
+ const copy={...selected,img:selected.img.cloneNode(false),original:selected.original?.cloneNode(false)}
+ if(selected.original===selected.img)copy.original=copy.img
+ if(!place(copy,items)){
+  projectMessage('No space for a copy at this size. Move or resize pictures first.')
+  return
+ }
+ attachPicture(copy)
+ items.push(copy);sheet.append(copy.img);select(copy)
+ projectMessage('')
+}
+
+// A UTF-8 manifest followed by binary assets avoids base64 expansion on large photos.
+// No external file paths, URLs, printer settings or executable markup are accepted.
+const magic='JSTUDIO1',maxManifest=8*1024*1024
+function projectMessage(text){showMessage($('projectStatus'),text)}
+function projectBusy(value){
+ restoring=value
+ document.querySelector('main').inert=value
+ $('printBtn').inert=value
+ historyButtons()
+}
+async function projectBlob(s){
+ const assets=[],blobs=[],index=new Map()
+ async function addAsset(key,bytes){
+  if(index.has(key))return index.get(key)
+  const blob=bytes?new Blob([bytes],{type:'application/pdf'}):await (await fetch(key)).blob()
+  const n=assets.length
+  assets.push({size:blob.size,type:blob.type})
+  blobs.push(blob);index.set(key,n)
+  return n
+ }
+ const pictures=[]
+ for(const i of s.pictures){
+  const {name,a,b,x,y,turn,k,trim,bothLocked,frame}=i
+  // A generated session identifier may refer to a different font after reopening.
+  const label=i.label&&{...i.label,font:i.label.font.startsWith('UserFace')?'':i.label.font}
+  const asset=await addAsset((i.original||i.img).src)
+  pictures.push({name,a,b,x,y,turn,k,trim,bothLocked,label,frame,asset})
+ }
+ const background=s.pdf?{name:s.pdf.label,page:s.page,asset:await addAsset(s.pdf,s.pdf.baseBytes)}:null
+ const {width,height,guides,edge,focus}=s
+ const json=new TextEncoder().encode(JSON.stringify({width,height,guides,edge,focus,pictures,background,assets}))
+ if(json.length>maxManifest)throw Error('Large manifest')
+ const size=new DataView(new ArrayBuffer(4))
+ size.setUint32(0,json.length,true)
+ return new Blob([magic,size,json,...blobs],{type:'application/octet-stream'})
+}
+function requireProject(ok){if(!ok)throw Error('Invalid project')}
+function validatePicture(p){
+ const finite=v=>Number.isFinite(v)&&Math.abs(v)<=1e7
+ requireProject(p&&typeof p.name==='string'&&[p.x,p.y,p.a,p.b].every(finite)&&p.a>0&&p.b>0)
+ requireProject([0,1,2,3].includes(p.turn)&&[0,1,2].includes(p.k))
+ requireProject(p.frame===undefined||typeof p.frame==='string'&&Object.hasOwn(frameStyles,p.frame))
+ requireProject(p.trim===undefined||Array.isArray(p.trim)&&p.trim.length===4&&p.trim.every(v=>Number.isInteger(v)&&v>=0))
+ if(p.label!==undefined){
+  const l=p.label
+  requireProject(l&&typeof l.words==='string'&&typeof l.font==='string'&&typeof l.ink==='string'&&/^#[0-9a-f]{6}$/i.test(l.ink))
+  requireProject(finite(l.points)&&l.points>=4&&l.points<=144&&!p.frame&&!p.trim)
+ }
+}
+async function readProject(file){
+ const header=await file.slice(0,12).arrayBuffer()
+ requireProject(header.byteLength===12&&new TextDecoder().decode(header.slice(0,8))===magic)
+ const length=new DataView(header).getUint32(8,true)
+ requireProject(length<=maxManifest&&length+12<=file.size)
+ const data=JSON.parse(await file.slice(12,12+length).text())
+ const {width,height,guides,edge,focus,pictures,background,assets}=data
+ requireProject([width,height].every(v=>Number.isFinite(v)&&v>=1&&v<=2000))
+ requireProject(guides&&edges.every(k=>Number.isFinite(guides[k])&&guides[k]>=0)&&typeof edge==='boolean')
+ requireProject(Array.isArray(pictures)&&Array.isArray(assets)&&Number.isInteger(focus)&&focus>=-1&&focus<pictures.length)
+ let offset=12+length
+ const parts=assets.map(({size,type})=>{
+  requireProject(Number.isSafeInteger(size)&&size>0&&size<=file.size-offset&&typeof type==='string')
+  const blob=file.slice(offset,offset+size,type)
+  offset+=size
+  return blob
+ })
+ requireProject(offset===file.size)
+ const urls=new Set(),sources=new Map(),loaded=[]
+ let pdf=null
+ try{
+  for(const p of pictures){
+   validatePicture(p)
+   const part=parts[p.asset]
+   requireProject(Number.isInteger(p.asset)&&part instanceof Blob&&(!part.type||part.type.startsWith('image/')||part.type==='application/octet-stream'))
+   if(!sources.has(p.asset)){
+    const source=new Image()
+    source.src=URL.createObjectURL(part);urls.add(source.src)
+    await source.decode()
+    sources.set(p.asset,source)
+   }
+   // Copies share file bytes, never a display node (including after crop reset).
+   const source=sources.get(p.asset).cloneNode(false)
+   await source.decode()
+   let img
+   if(p.trim?.some(Boolean)){
+    const [t,r,b,l]=p.trim
+    requireProject(t+b<source.naturalHeight&&l+r<source.naturalWidth)
+    img=await croppedImage(source,p.trim);urls.add(img.src)
+   }else img=source
+   const {name,a,b,x,y,turn,k,trim,label,frame}=p
+   if(label&&label.font.startsWith('UserFace'))label.font=''
+   const aspect=img.naturalWidth/img.naturalHeight
+   const ratio=p.bothLocked?a/b:turn%2?1/aspect:aspect
+   loaded.push({img,original:source,name,a,b,x,y,turn,k,trim,label,frame,r:ratio,bothLocked:!!p.bothLocked})
+  }
+  if(background){
+   const part=parts[background.asset]
+   requireProject(Number.isInteger(background.asset)&&part?.type==='application/pdf'&&typeof background.name==='string')
+   pdf=await loadTemplate(new Uint8Array(await part.arrayBuffer()),background.name)
+   requireProject(Number.isInteger(background.page)&&background.page>=1&&background.page<=pdf.numPages)
+  }
+  await restoreLayout({width,height,guides,edge,focus,pictures:loaded,pdf,page:background?.page})
+ }catch(e){
+  for(const url of urls)URL.revokeObjectURL(url)
+  if(pdf)pdf.destroy()
+  throw e
+ }
+}
+$('saveProject').onclick=async()=>{
+ projectBusy(true)
+ try{
+  const blob=await projectBlob(state())
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob)
+  link.download='Journal-'+W+'x'+H+'mm.jstudio'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  projectMessage('Download started. The project includes uncropped pictures and the entire background PDF.')
+ }catch{projectMessage('Could not save the project. Your layout is still open.')}
+ finally{projectBusy(false)}
+}
+$('openProject').onclick=()=>$('projectFile').click()
+$('projectFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file||restoring||editing)return
+ if((items.length||base)&&!confirm(tr('Open this project and replace the current layout? Save any changes first.')))return
+ projectBusy(true)
+ projectMessage('Opening…')
+ try{
+  await readProject(file)
+  zoom=1;dx=dy=0;$('cal').checked=false
+  if(!selected?.label)$('words').value=''
+  for(const id of ['result','errors','importStatus','note'])showMessage($(id),'')
+  draw()
+  const expired=[...undoStack.splice(0),...redoStack.splice(0),lastLayout].filter(Boolean)
+  lastLayout=state();releaseUnused(expired)
+  projectMessage('Project opened. Check printer and paper before printing.')
+ }catch{projectMessage('Could not open this project. Check the file and version.')}
+ finally{projectBusy(false)}
+}
+
 q.onchange=()=>configurePrinter()
+historyButtons()
 update(true)
 new ResizeObserver(draw).observe(desk)
+new ResizeObserver(([entry])=>{
+ document.documentElement.style.setProperty('--bar-height',entry.target.offsetHeight+'px')
+}).observe($('projectBar'))
 async function api(path,body){
  let r=await fetch(path,{method:'POST',headers:{'X-Studio':'TOKEN_HERE'},body})
  if(!r.ok)throw Error(await r.text())
@@ -1139,6 +1452,7 @@ async function initialize(){
  $('language').onchange=async()=>{
   switchLanguage($('language').value)
   configurePrinter(optionValues(),media())
+  draw()
   prefs.language=locale
   try{await api('/save',JSON.stringify(prefs))}catch(e){message('Could not save. '+e.message)}
  }
@@ -1157,42 +1471,87 @@ sheet.prepend(canvas)
 const note=$('notice'),choice=$('pageChoice')
 $('importPDF').onclick=()=>$('sourcePDF').click()
 function lockPaper(v){for(let el of [pw,ph,paper,profiles])el.disabled=v}
-async function showPage(n){
- let page=await doc.getPage(n),view=page.getViewport({scale:1})
+async function loadTemplate(bytes,name){
+ const lib=await import('/assets/pdf.min.mjs')
+ lib.GlobalWorkerOptions.workerSrc='/assets/pdf.worker.min.mjs'
+ const job=lib.getDocument({data:bytes.slice(),isEvalSupported:false,cMapUrl:location.origin+'/assets/cmaps/',cMapPacked:true,standardFontDataUrl:location.origin+'/assets/standard_fonts/'})
+ job.onPassword=()=>job.destroy()
+ const next=await job.promise
+ next.baseBytes=bytes;next.label=name
+ return next
+}
+async function previewPage(pdf,n){
+ const page=await pdf.getPage(n),view=page.getViewport({scale:1})
  let width=view.width*25.4/72,height=view.height*25.4/72
  if(Math.min(width,height)<1||Math.max(width,height)>2000)throw Error('Unsupported page size')
- let vp=page.getViewport({scale:Math.min(4,4600/Math.max(view.width,view.height))})
- let c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height)
+ const vp=page.getViewport({scale:Math.min(4,4600/Math.max(view.width,view.height))})
+ const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height)
  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise
- canvas.width=c.width;canvas.height=c.height;canvas.getContext('2d').drawImage(c,0,0)
- base={n,bytes:doc.baseBytes}
- lockPaper(true)
- let known=stockSize(width,height,.35);if(known){[width,height]=width>height?[known[1],known[0]]:[known[0],known[1]]}
- zoom=1;dx=dy=0
- let snap=v=>Math.abs(v-Math.round(v*10)/10)<.025?Math.round(v*10)/10:round(v)
- pw.value=snap(width);ph.value=snap(height);paper.value=Math.min(+pw.value,+ph.value)+','+Math.max(+pw.value,+ph.value);if(paper.selectedIndex<0)paper.value=''
- update(true);select(selected)
- $('empty').hidden=true;choice.hidden=doc.numPages===1;$('clearPDF').hidden=false
- showMessage(note,doc.label+' · Only the selected page prints. Keep overlays when switching pages.')
+ const known=stockSize(width,height,.35)
+ if(known)[width,height]=width>height?[known[1],known[0]]:[known[0],known[1]]
+ const snap=v=>Math.abs(v-Math.round(v*10)/10)<.025?Math.round(v*10)/10:round(v)
+ return {pdf,n,c,width:snap(width),height:snap(height)}
 }
-$('sourcePDF').onchange=async e=>{
- let f=e.target.files[0];e.target.value='';if(!f)return
- showMessage(note,'Opening…')
+function installPage(preview){
+ const previous=doc
+ doc=preview?.pdf||null
+ base=doc?{n:preview.n,bytes:doc.baseBytes}:null
+ lockPaper(!!doc)
+ choice.hidden=!doc||doc.numPages===1
+ $('clearPDF').hidden=!doc
+ if(previous!==doc){
+  choice.replaceChildren()
+  if(doc)for(let i=1;i<=doc.numPages;i++)choice.add(new Option(tr('Page '+i+' of '+doc.numPages),i))
+ }
+ if(doc){
+  const {c,n}=preview
+  choice.value=String(n)
+  canvas.width=c.width;canvas.height=c.height;canvas.getContext('2d').drawImage(c,0,0)
+ }else canvas.width=1
+ showMessage(note,doc?doc.label+' · Only the selected page prints. Keep overlays when switching pages.':'')
+}
+async function showPage(n,file=null){
+ if(restoring||editing)return
+ beginEdit()
+ let next=doc
  try{
- let lib=await import('/assets/pdf.min.mjs')
- lib.GlobalWorkerOptions.workerSrc='/assets/pdf.worker.min.mjs'
- let bytes=new Uint8Array(await f.arrayBuffer())
- let job=lib.getDocument({data:bytes.slice(),isEvalSupported:false,cMapUrl:location.origin+'/assets/cmaps/',cMapPacked:true,standardFontDataUrl:location.origin+'/assets/standard_fonts/'})
- job.onPassword=()=>job.destroy()
- let next=await job.promise
- next.baseBytes=bytes;next.label=f.name
- doc=next;choice.replaceChildren()
- for(let i=1;i<=doc.numPages;i++)choice.add(new Option(tr('Page '+i+' of '+doc.numPages),i))
- await showPage(1)
- }catch(e){showMessage(note,'Use an unlocked PDF. '+e.message)}
+  showMessage(note,'Opening…')
+  if(file)next=await loadTemplate(new Uint8Array(await file.arrayBuffer()),file.name)
+  const preview=await previewPage(next,n)
+  installPage(preview)
+  zoom=1;dx=dy=0
+  pw.value=preview.width;ph.value=preview.height
+  paper.value=Math.min(+pw.value,+ph.value)+','+Math.max(+pw.value,+ph.value)
+  if(paper.selectedIndex<0)paper.value=''
+  update(true)
+ }catch(e){
+  if(next&&next!==doc)next.destroy()
+  if(base)choice.value=String(base.n)
+  showMessage(note,'Use an unlocked PDF. '+e.message)
+ }finally{finishEdit()}
 }
-choice.onchange=()=>showPage(+choice.value).catch(e=>showMessage(note,e.message))
-$('clearPDF').onclick=()=>{canvas.width=1;base=null;doc=null;lockPaper(false);choice.hidden=$('clearPDF').hidden=true;showMessage(note,'');select(selected)}
+$('sourcePDF').onchange=e=>{
+ const f=e.target.files[0];e.target.value=''
+ if(f)showPage(1,f)
+}
+choice.onchange=()=>showPage(+choice.value)
+$('clearPDF').onclick=()=>{installPage(null);select(selected)}
+async function restoreLayout(s){
+ const changed=s.pdf!==doc||s.page!==base?.n
+ const preview=changed&&s.pdf?await previewPage(s.pdf,s.page):null
+ if(preview&&(s.width!==preview.width||s.height!==preview.height))throw Error('Page mismatch')
+ if(changed)installPage(preview)
+ drag=null
+ for(const i of items)i.img.remove()
+ items=s.pictures.map(i=>({...i}))
+ for(const i of items){attachPicture(i);sheet.append(i.img)}
+ W=s.width;H=s.height
+ pw.value=W;ph.value=H
+ setGuides(s.guides);override.checked=s.edge
+ paper.value=Math.min(W,H)+','+Math.max(W,H)
+ if(paper.selectedIndex<0)paper.value=''
+ select(items[s.focus]||items.at(-1)||null)
+}
 $('pickHint').insertAdjacentHTML('afterend',`<details id=textPanel><summary>＋ Add or edit text</summary><textarea id=words rows=3 placeholder="Book title, author, notes…" style="width:100%;padding:8px;font:inherit"></textarea><div class=row><label>Size · pt<input id=points type=number value=12 min=4 max=144></label><label>Ink<input id=ink style="height:39px" type=color value="#303632"></label></div><select id=font aria-label="Typeface"><option value="serif">Serif</option><option value="sans-serif">Sans serif</option><option value="monospace">Monospace</option></select><input hidden multiple type=file id=fontFile accept=".ttf,.otf,.woff,.woff2"><button id=loadFace>＋ Import fonts</button><small id=faceMsg>Uses local fonts with fallback. Imported fonts last for this session.</small><button id=addText>Add text</button><button id=editText>Update selected text</button><small>Use line breaks for multiple lines. Drag to position.</small></details>`)
 const faceMenu=$('font')
 for(let [label,value] of [
@@ -1226,12 +1585,18 @@ function editor(i){
  if(!i?.label)return
  for(let key of ['words','font','ink','points'])$(key).value=i.label[key]
  previewFont()
+ if(!faceMenu.value)showMessage($('faceMsg'),'Choose a font to edit this saved text.')
 }
 async function writeText(edit){
+ beginEdit()
+ try{await applyText(edit)}finally{finishEdit()}
+}
+async function applyText(edit){
  let old=edit?selected:null
  if(edit&&!old?.label)return alert(tr('Select a text box first.'))
  let words=$('words').value.trim(),points=clamp(+$('points').value,4,144),font=$('font').value,ink=$('ink').value
  if(!words)return
+ if(!font)return showMessage($('faceMsg'),'Choose a font to edit this saved text.')
  let lines=words.split('\n'),c=document.createElement('canvas'),ctx=c.getContext('2d')
  let px=points*6
  ctx.font=px+'px '+font
@@ -1246,7 +1611,7 @@ async function writeText(edit){
  if(old&&selected?.label===f.label){
  let i=selected;i.x=old.x;i.y=old.y;i.turn=old.turn
  if(i.turn%2){[i.a,i.b]=[i.b,i.a];i.r=1/i.r}
- old.img.remove();URL.revokeObjectURL(old.img.src);items.splice(items.indexOf(old),1);select(i)
+ old.img.remove();items.splice(items.indexOf(old),1);select(i)
  }
 }
 $('addText').onclick=()=>writeText(false);$('editText').onclick=()=>writeText(true)
@@ -1263,7 +1628,15 @@ async function composite(){
  unit=(angle%180?box.height:box.width)/W
  }else page=out.addPage([W*unit,H*unit])
  let rad=angle*Math.PI/180
- for(let {img,a,b,x,y,turn} of items.slice()){
+ for(const item of items.slice()){
+ let {img,a,b,x,y,turn}=item
+ const box=frameBox(item)
+ const position=(u,v)=>({x:ox+(u*Math.cos(rad)-v*Math.sin(rad))*unit,y:oy+(u*Math.sin(rad)+v*Math.cos(rad))*unit})
+ for(const [inset,gray] of box.rings){
+  const g=gray/255
+  page.drawRectangle({...position(x+inset,y+inset),width:(box.a-2*inset)*unit,height:(box.b-2*inset)*unit,rotate:degrees(angle),color:PDFLib.rgb(g,g,g)})
+ }
+ x+=box.left;y+=box.bottom
  let data=await (await fetch(img.src)).blob()
  let bitmap
  if(data.type==='image/png')bitmap=await out.embedPng(await data.arrayBuffer())
@@ -1279,7 +1652,7 @@ async function composite(){
 
 function layout(){return $('cal').checked?[]:items.slice()}
 async function pdf(){
- if(!$("cal").checked&&(base||layout().some(i=>i.label)))return composite()
+ if(!$("cal").checked&&(base||layout().some(i=>i.label||frameBox(i).rings.length)))return composite()
  const items=layout()
 
  let pt=n=>(n*72/25.4).toFixed(6)
@@ -1337,7 +1710,9 @@ send.onclick=async()=>{
  finally{busy=false;refresh()}
 }
 bindUI()
-initialize().catch(e=>{$('language').disabled=false;message(e.message)})
+initialize().catch(e=>{$('language').disabled=false;message(e.message)}).finally(()=>{
+ recording=true;recordLayout()
+})
 </script></html>
 
 """

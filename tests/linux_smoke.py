@@ -110,6 +110,154 @@ def check_crop(t, work):
     print('PASS crop drag, cancel, exact pixels, size locks, rotation, restore and PDF')
 
 
+def check_projects(t, work):
+    t.reload()
+    t.wait_for_function('!!lastLayout && !items.length && !editing')
+    t.set_input_files('#sourcePDF', work/'template.pdf')
+    t.wait_for_function('!!base && !editing')
+    t.set_input_files('#file',work/'sample.png')
+    t.wait_for_function('items.length===1 && !editing')
+    assert t.is_disabled('#redo')
+    t.click('#crop')
+    t.locator('#cropPixels').evaluate('el=>el.open=true')
+    t.fill('#cropTop','100')
+    t.press('#cropTop','Tab')
+    t.click('#cropApply')
+    t.wait_for_function('selected.img.naturalHeight===200')
+    t.click('#undo')
+    assert t.evaluate('selected.img.naturalHeight===300')
+    t.click('#redo')
+    assert t.evaluate('selected.img.naturalHeight===200')
+    t.select_option('#frame','instant')
+    assert t.evaluate('frameBox(selected).a===41 && frameBox(selected).b===48')
+    t.click('#duplicate')
+    assert t.evaluate('items.length===2 && !blocked && items[1].x===45')
+    t.select_option('#frame','double')
+    t.click('#rotate')
+    assert t.evaluate('items[0].turn===0 && items[0].frame==="instant" && items[1].turn===1')
+    t.keyboard.press('Control+z')
+    assert t.evaluate('items[1].turn===0')
+    t.keyboard.press('Control+Shift+z')
+    assert t.evaluate('items[1].turn===1')
+    t.click('#textPanel summary')
+    t.fill('#words','Saved · 手帐')
+    t.click('#addText')
+    t.wait_for_function('items.length===3 && !editing')
+    assert t.is_hidden('#frame')
+    with t.expect_download() as download:
+        t.click('#saveProject')
+    project=work/'sample.jstudio'
+    download.value.save_as(project)
+    raw=project.read_bytes()
+    assert raw.startswith(b'JSTUDIO1')
+    header=json.loads(raw[12:12+int.from_bytes(raw[8:12],"little")])
+    assert len(header['assets'])==3
+    assert b'EPSON_ET' not in raw
+    t.reload()
+    t.wait_for_function('!!lastLayout && !editing')
+    t.set_input_files('#projectFile',project)
+    t.wait_for_function('items.length===3 && !!base && !restoring')
+    assert t.evaluate('W===297 && H===210 && !blocked && undoStack.length===0')
+    assert t.evaluate('selected.label.words==="Saved · 手帐" && items[1].turn===1')
+    assert t.evaluate('items[0].original.naturalHeight===300 && items[0].img.naturalHeight===200')
+    assert t.evaluate('items[1].frame==="double" && items[0].frame==="instant"')
+    assert t.input_value('#words')=='Saved · 手帐'
+    t.click('#textPanel summary')
+    t.fill('#words','Edited')
+    t.click('#editText')
+    t.wait_for_function('selected.label.words==="Edited" && !editing')
+    t.click('#undo')
+    assert t.evaluate('items.length===3 && selected.label.words==="Saved · 手帐"')
+    with t.expect_download() as download:
+        t.click('#pdf')
+    with fitz.open(download.value.path(),filetype='pdf') as doc:
+        page=doc[0]
+        assert 'Landscape test' in page.get_text()
+        assert len(page.get_image_info())==3
+        frame=page.get_drawings()[0]['rect']
+        assert abs(frame.width*25.4/72-41)<.01 and abs(frame.height*25.4/72-48)<.01
+    t.click('#clearPDF')
+    assert t.evaluate('!base')
+    t.click('#undo')
+    t.wait_for_function('!!base && !restoring')
+    t.select_option('#list','1')
+    t.click('#remove')
+    assert t.is_disabled('#redo')
+    t.click('#undo')
+    assert t.evaluate('items.length===3 && selected.turn===1')
+    broken=work/'invalid.jstudio'
+    broken.write_bytes(raw[:-50])
+    t.set_input_files('#projectFile',broken)
+    t.wait_for_function('!restoring && $("projectStatus").textContent.includes("Could not open")')
+    assert t.evaluate('items.length===3 && !!base')
+    t.click('#clearPDF')
+    with t.expect_download() as download:
+        t.click('#saveProject')
+    plain=work/'no-background.jstudio'
+    download.value.save_as(plain)
+    t.set_input_files('#projectFile',plain)
+    t.wait_for_function('!restoring && !base && !undoStack.length')
+    for index in ['0','1']:
+        t.select_option('#list',index)
+        t.click('#crop')
+        t.click('#cropReset')
+        t.click('#cropApply')
+        t.wait_for_function('!cropDialog.open && selected.img.naturalHeight===300')
+    assert t.evaluate('items[0].img!==items[1].img && items.every(i=>i.img.isConnected)')
+    assert t.evaluate('W===297 && H===210 && items.length===3')
+    print('PASS projects, editable text, PDF restoration, frame geometry, duplication, undo and redo')
+
+
+def check_frames_and_history(t,work):
+    t.reload()
+    t.wait_for_function('!!lastLayout && !editing')
+    t.click('#edit summary')
+    t.select_option('#queue','')
+    t.select_option('#paper','210,297')
+    t.fill('#m','3')
+    t.press('#m','Tab')
+    t.set_input_files('#file',[work/'sample.png', work/'second.jpg'])
+    t.wait_for_function('items.length===2 && !editing')
+    t.click('#undo')
+    assert t.evaluate('!items.length')
+    t.click('#redo')
+    assert t.evaluate('items.length===2')
+    t.click('#remove')
+    t.select_option('#frame','black')
+    t.click('#duplicate')
+    assert t.evaluate('items.length===2 && selected.x===40 && !blocked')
+    t.click('#remove')
+    t.select_option('#frame','white')
+    t.select_option('#paper','77,105')
+    assert t.evaluate('frameBox(selected).a===41 && selected.a===35')
+    t.click('#duplicate')
+    assert t.evaluate('items.length===1 && selected.a===35')
+    assert 'No space' in t.inner_text('#projectStatus')
+    t.select_option('#paper','210,297')
+    t.fill('#m','3')
+    t.press('#m','Tab')
+    t.locator('#sheet img.chosen').scroll_into_view_if_needed()
+    box=t.locator('#sheet img.chosen').bounding_box()
+    x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    t.mouse.move(x,y)
+    t.mouse.down()
+    t.mouse.move(x+30,y-20,steps=7)
+    t.mouse.up()
+    t.wait_for_function('!drag && selected.x>3 && selected.y>3')
+    t.click('#undo')
+    assert t.evaluate('selected.x===3 && selected.y===3 && W===210')
+    t.select_option('#frame','instant')
+    assert t.is_disabled('#redo')
+    t.click('#rotate')
+    assert t.evaluate('frameBox(selected).a===65.5 && frameBox(selected).b===41')
+    t.select_option('#language','zh-CN')
+    assert t.inner_text('#saveProject')=='保存项目'
+    assert t.inner_text('#duplicate')=='创建副本'
+    assert '含相框尺寸' in t.inner_text('#outerSize')
+    t.select_option('#language','en')
+    print('PASS batch undo, drag coalescing, frame spacing, unavailable copy and bilingual labels')
+
+
 def check(work):
     def stub(name, script):
         path = work / name
@@ -280,6 +428,8 @@ def check(work):
             t.select_option('#queue','EPSON_ET_2850_Series')
             assert t.evaluate('media()==="Custom.89x119mm"')
             check_crop(t,work)
+            check_projects(t,work)
+            check_frames_and_history(t,work)
             assert not errors, errors
             browser.close()
             print('PASS layout, simulated CUPS, PDF template, export, language persistence, legacy profiles, SELPHY, guide rotation and explicit fit')
